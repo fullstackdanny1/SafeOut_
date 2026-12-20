@@ -89,7 +89,7 @@ export const api = {
   listAudit: (o = {}) => request('GET', ROUTES.audit, { signal: o.signal }),
 
   // public (used by the PWA in the next step)
-  createIncident: (body) => request('POST', ROUTES.incidents, { body, auth: false }),
+  createIncident: (body, o = {}) => request('POST', ROUTES.incidents, { body, auth: false, keepalive: o.keepalive }),
   updateLocation: (incidentId, body) => request('PATCH', `${ROUTES.incidents}/${id(incidentId)}/location`, { body, auth: false }),
   trackIncident: (token) => request('GET', `${ROUTES.incidents}/track/${id(token)}`, { auth: false }),
   getQr: (code) => request('GET', `${ROUTES.qr}/${id(code)}`, { auth: false }),

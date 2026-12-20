@@ -296,14 +296,23 @@ async function uploadEvidence(incidentId, updateToken, photos, audio) {
 }
 
 // ---- 4. Record incident (POST /incidents) ----
+const NO_LOCATION = { lat: null, lng: null, accuracy: null, method: 'unavailable' };
+
+function qrFixedLocation() {
+  if (currentQRInfo && currentQRInfo.latitude != null && currentQRInfo.longitude != null) {
+    return { lat: Number(currentQRInfo.latitude), lng: Number(currentQRInfo.longitude), accuracy: 5, method: 'qr_fixed' };
+  }
+  return null;
+}
+
 async function recordIncident(situationType, extra = {}) {
   // Use a pre-fetched fix if given, else the QR's fixed coordinates, else live GPS.
   let loc;
   if (extra.__loc) {
     loc = extra.__loc;
     delete extra.__loc;
-  } else if (currentQRInfo && currentQRInfo.latitude && currentQRInfo.longitude) {
-    loc = { lat: Number(currentQRInfo.latitude), lng: Number(currentQRInfo.longitude), accuracy: 5, method: 'qr_fixed' };
+  } else if (qrFixedLocation()) {
+    loc = qrFixedLocation();
   } else {
     loc = await getLocation();
   }
@@ -323,7 +332,8 @@ async function recordIncident(situationType, extra = {}) {
   };
 
   try {
-    return await api.createIncident(data);
+    // keepalive: the request completes even if the dialer/WhatsApp backgrounds the page.
+    return await api.createIncident(data, { keepalive: true });
   } catch (error) {
     console.error('Incident POST failed:', error);
     return null;
@@ -389,18 +399,27 @@ async function confirmAct() {
   if (vmsg) extra.victim_message = vmsg;
   if (live) extra.live_tracking = true;
 
+  // Start capturing evidence right away, in parallel with creating the incident: the dialer
+  // takes over the screen within a second, and browsers may pause the camera/mic after that.
+  const photosP = withEvidence ? captureBothPhotos().catch(() => null) : null;
+  const audioP = withEvidence ? captureAudio(5).catch(() => null) : null;
+
+  // Create the incident immediately. Don't wait for a GPS fix (that can take 15 s): use the
+  // QR code's fixed location if it has one, and let live tracking send GPS as soon as it arrives.
+  if (live) extra.__loc = qrFixedLocation() || NO_LOCATION;
   const res = await recordIncident(stype, extra);
-  const incidentId = res ? res.id : null;
 
   // Live location: keep sending the victim's position to dispatch while the page stays open.
   if (live && res && res.id && res.update_token) {
     startLiveTracking(res.id, res.update_token, res.city);
   }
 
-  if (withEvidence && incidentId) {
-    Promise.all([captureBothPhotos(), captureAudio(5)])
-      .then(([photos, audio]) => uploadEvidence(incidentId, res.update_token, photos, audio))
-      .catch(err => console.warn('Could not collect media evidence:', err));
+  // Upload each file as soon as it is captured (photos take ~1 s, audio 5 s).
+  if (withEvidence && res && res.id && res.update_token) {
+    await Promise.allSettled([
+      photosP.then(photos => uploadEvidence(res.id, res.update_token, photos, null)),
+      audioP.then(audio => uploadEvidence(res.id, res.update_token, null, audio)),
+    ]);
   }
 }
 
