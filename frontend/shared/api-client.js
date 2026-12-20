@@ -32,13 +32,16 @@ export class ApiError extends Error {
 let onUnauthorized = null;
 export const setUnauthorizedHandler = (fn) => { onUnauthorized = fn; };
 
-// opts: { body, signal, query, auth = true, sessionFailure = true }
+// opts: { body, rawBody, headers, signal, query, auth = true, sessionFailure = true, keepalive, responseType }
+//  - body: JSON-serialised; rawBody: sent as-is (Blob/File) with its own Content-Type header
 //  - auth: attach the Bearer token (false for public endpoints)
 //  - sessionFailure: a 401 means "session expired" -> global handler. Set false for endpoints where 401 is an
 //    expected business answer (wrong login, wrong current password).
+//  - keepalive: let the request finish even if the page is backgrounded or unloaded (small bodies only)
+//  - responseType: 'json' (default) or 'blob'
 async function request(method, path, opts = {}) {
-  const { body, signal, query, auth = true, sessionFailure = true } = opts;
-  const headers = { Accept: 'application/json' };
+  const { body, rawBody, signal, query, auth = true, sessionFailure = true, keepalive, responseType = 'json' } = opts;
+  const headers = { Accept: responseType === 'blob' ? '*/*' : 'application/json', ...(opts.headers || {}) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (auth && session.token) headers.Authorization = 'Bearer ' + session.token;
 
@@ -48,8 +51,8 @@ async function request(method, path, opts = {}) {
   let res;
   try {
     res = await fetch(url, {
-      method, headers, signal,
-      body: body !== undefined ? JSON.stringify(body) : undefined,
+      method, headers, signal, keepalive,
+      body: rawBody !== undefined ? rawBody : body !== undefined ? JSON.stringify(body) : undefined,
       cache: method === 'GET' ? 'no-cache' : undefined,   // always revalidate (ETag -> cheap 304)
     });
   } catch (e) {
@@ -58,6 +61,7 @@ async function request(method, path, opts = {}) {
   }
 
   if (res.status === 204) return null;
+  if (res.ok && responseType === 'blob') return res.blob();
   let data = null;
   try { data = await res.json(); } catch (e) { /* non-JSON body (e.g. proxy error page) */ }
 
@@ -85,7 +89,7 @@ export const api = {
   listAudit: (o = {}) => request('GET', ROUTES.audit, { signal: o.signal }),
 
   // public (used by the PWA in the next step)
-  createIncident: (body) => request('POST', ROUTES.incidents, { body, auth: false }),
+  createIncident: (body, o = {}) => request('POST', ROUTES.incidents, { body, auth: false, keepalive: o.keepalive }),
   updateLocation: (incidentId, body) => request('PATCH', `${ROUTES.incidents}/${id(incidentId)}/location`, { body, auth: false }),
   trackIncident: (token) => request('GET', `${ROUTES.incidents}/track/${id(token)}`, { auth: false }),
   getQr: (code) => request('GET', `${ROUTES.qr}/${id(code)}`, { auth: false }),
@@ -100,12 +104,20 @@ export const api = {
   deleteVenue: (venueId) => request('DELETE', `${ROUTES.venues}/${id(venueId)}`),
 
   addQr: (body) => request('POST', ROUTES.qr, { body }),
+  deleteQr: (qrId) => request('DELETE', `${ROUTES.qr}/${id(qrId)}`),
   toggleQrActive: (code, active) => request('PATCH', `${ROUTES.qr}/${id(code)}`, { body: { active } }),
   listQrcodes: (o = {}) => request('GET', ROUTES.qr, { signal: o.signal }),
 
   listEvidence: (o = {}) => request('GET', ROUTES.evidence, { signal: o.signal }),
   getEvidence: (evidenceId) => request('GET', `${ROUTES.evidence}/${id(evidenceId)}`),
-  addEvidence: (body) => request('POST', ROUTES.evidence, { body, auth: false }), 
+  // Returns a Blob (image or audio). Requires a dispatcher/admin session.
+  getEvidenceContent: (evidenceId) => request('GET', `${ROUTES.evidence}/${id(evidenceId)}/content`, { responseType: 'blob' }),
+  // Public: the victim's device uploads a photo/audio Blob, proving ownership with the incident's update_token.
+  uploadEvidence: (incidentId, fileType, blob, updateToken) =>
+    request('POST', `${ROUTES.incidents}/${id(incidentId)}/evidence`, {
+      rawBody: blob, auth: false, query: { type: fileType },
+      headers: { 'Content-Type': blob.type || 'application/octet-stream', 'X-Update-Token': updateToken },
+    }),
 
   toggleLegalHold: (evidenceId, legal_hold) => request('PATCH', `${ROUTES.evidence}/${id(evidenceId)}`, { body: { legal_hold } }),
 

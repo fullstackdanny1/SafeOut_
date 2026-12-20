@@ -257,7 +257,7 @@ async function capturePhoto(facing) {
     canvas.height = video.videoHeight || 480;
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     stream.getTracks().forEach(t => t.stop());
-    return canvas.toDataURL('image/jpeg', 0.7);
+    return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7));
   } catch (e) { return null; }
 }
 
@@ -279,29 +279,40 @@ async function captureAudio(seconds) {
     rec.stop();
     await done;
     stream.getTracks().forEach(t => t.stop());
-    const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : 'audio/webm' });
-    return await new Promise(resolve => { const fr = new FileReader(); fr.onloadend = () => resolve(fr.result); fr.readAsDataURL(blob); });
+    if (!chunks.length) return null;
+    return new Blob(chunks, { type: rec.mimeType || chunks[0].type || 'audio/webm' });
   } catch (e) { return null; }
 }
 
-async function uploadEvidence(incidentId, photos, audio) {
-  if (!incidentId) return;
+// Uploads the captured Blobs as raw files. The update_token proves this device created the incident.
+async function uploadEvidence(incidentId, updateToken, photos, audio) {
+  if (!incidentId || !updateToken) return;
   const uploads = [];
-  if (photos && photos.back) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'photo', storage_url: photos.back }));
-  if (photos && photos.front) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'photo', storage_url: photos.front }));
-  if (audio) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'audio', storage_url: audio }));
-  await Promise.allSettled(uploads);
+  if (photos && photos.back) uploads.push(api.uploadEvidence(incidentId, 'photo', photos.back, updateToken));
+  if (photos && photos.front) uploads.push(api.uploadEvidence(incidentId, 'photo', photos.front, updateToken));
+  if (audio) uploads.push(api.uploadEvidence(incidentId, 'audio', audio, updateToken));
+  const results = await Promise.allSettled(uploads);
+  results.filter(r => r.status === 'rejected').forEach(r => console.warn('Evidence upload failed:', r.reason));
 }
 
 // ---- 4. Record incident (POST /incidents) ----
+const NO_LOCATION = { lat: null, lng: null, accuracy: null, method: 'unavailable' };
+
+function qrFixedLocation() {
+  if (currentQRInfo && currentQRInfo.latitude != null && currentQRInfo.longitude != null) {
+    return { lat: Number(currentQRInfo.latitude), lng: Number(currentQRInfo.longitude), accuracy: 5, method: 'qr_fixed' };
+  }
+  return null;
+}
+
 async function recordIncident(situationType, extra = {}) {
   // Use a pre-fetched fix if given, else the QR's fixed coordinates, else live GPS.
   let loc;
   if (extra.__loc) {
     loc = extra.__loc;
     delete extra.__loc;
-  } else if (currentQRInfo && currentQRInfo.latitude && currentQRInfo.longitude) {
-    loc = { lat: Number(currentQRInfo.latitude), lng: Number(currentQRInfo.longitude), accuracy: 5, method: 'qr_fixed' };
+  } else if (qrFixedLocation()) {
+    loc = qrFixedLocation();
   } else {
     loc = await getLocation();
   }
@@ -321,7 +332,8 @@ async function recordIncident(situationType, extra = {}) {
   };
 
   try {
-    return await api.createIncident(data);
+    // keepalive: the request completes even if the dialer/WhatsApp backgrounds the page.
+    return await api.createIncident(data, { keepalive: true });
   } catch (error) {
     console.error('Incident POST failed:', error);
     return null;
@@ -387,18 +399,27 @@ async function confirmAct() {
   if (vmsg) extra.victim_message = vmsg;
   if (live) extra.live_tracking = true;
 
+  // Start capturing evidence right away, in parallel with creating the incident: the dialer
+  // takes over the screen within a second, and browsers may pause the camera/mic after that.
+  const photosP = withEvidence ? captureBothPhotos().catch(() => null) : null;
+  const audioP = withEvidence ? captureAudio(5).catch(() => null) : null;
+
+  // Create the incident immediately. Don't wait for a GPS fix (that can take 15 s): use the
+  // QR code's fixed location if it has one, and let live tracking send GPS as soon as it arrives.
+  if (live) extra.__loc = qrFixedLocation() || NO_LOCATION;
   const res = await recordIncident(stype, extra);
-  const incidentId = res ? res.id : null;
 
   // Live location: keep sending the victim's position to dispatch while the page stays open.
   if (live && res && res.id && res.update_token) {
     startLiveTracking(res.id, res.update_token, res.city);
   }
 
-  if (withEvidence && incidentId) {
-    Promise.all([captureBothPhotos(), captureAudio(5)])
-      .then(([photos, audio]) => uploadEvidence(incidentId, photos, audio))
-      .catch(err => console.warn('Could not collect media evidence:', err));
+  // Upload each file as soon as it is captured (photos take ~1 s, audio 5 s).
+  if (withEvidence && res && res.id && res.update_token) {
+    await Promise.allSettled([
+      photosP.then(photos => uploadEvidence(res.id, res.update_token, photos, null)),
+      audioP.then(audio => uploadEvidence(res.id, res.update_token, null, audio)),
+    ]);
   }
 }
 

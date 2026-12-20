@@ -1,4 +1,16 @@
 {
+  "name": "safeout-backend",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "test": "node --import ./test/setup.js --test --test-concurrency=1 \"test/**/*.test.js\"",
+    "migrate": "dotenv -e .env -- node-pg-migrate -m src/db/migrations --database-url-var DATABASE_URL --no-reject-unauthorized up"
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "dotenv": "^17.4.2",
@@ -8,13 +20,8 @@
     "node-pg-migrate": "^9.0.0",
     "pg": "^8.23.0"
   },
-  "scripts": {
-  "start": "node src/app.js",
-  "dev": "node src/app.js",
-  "migrate": "dotenv -e .env -- node-pg-migrate -m src/db/migrations --database-url-var DATABASE_URL --no-reject-unauthorized up"
-},
-  "type": "module",
   "devDependencies": {
-    "dotenv-cli": "^11.1.0"
+    "dotenv-cli": "^11.1.0",
+    "supertest": "^7.3.2"
   }
 }

@@ -174,7 +174,7 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
       <div style="font-family:'Syne',sans-serif;font-weight:700;font-size:15px;color:var(--text);margin-bottom:4px">Change password</div>
       <div style="font-size:12px;color:var(--text3);margin-bottom:16px">Only you can change your password.</div>
       <div class="field"><label>Current password</label><input type="password" id="curPass" placeholder="Current password"></div>
-      <div class="field"><label>New password</label><input type="password" id="newPass" placeholder="At least 6 characters"></div>
+      <div class="field"><label>New password</label><input type="password" id="newPass" placeholder="At least 8 characters"></div>
       <div class="field"><label>Confirm new password</label><input type="password" id="newPass2" placeholder="Repeat new password"></div>
       <div id="passMsg" style="display:none;font-size:12px;margin-bottom:10px"></div>
       <button class="login-btn" data-action="change-password">Update password</button>
@@ -193,8 +193,6 @@ html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;colo
     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" 
     crossorigin="anonymous">
   </script>
-  <script type="module" src="../shared/api-client.js"></script>
-  <script type="module" src="../shared/live.js"></script>
-  <script type="module" src="./dispatcher.js"></script>
+  <script type="module" src="/dispatcher/dispatcher.js"></script>
 </body>
 </html>

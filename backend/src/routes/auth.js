@@ -9,10 +9,16 @@ const router = express.Router();
 const SALT_ROUNDS = 10;
 
 router.post('/register', authenticate, requireRole('super_admin'), async (req, res) => {
-  const { email, password, full_name, city, role } = req.body;
+  const { email, password, full_name, city, role } = req.body ?? {};
 
   if (!email || !password || !full_name || !city) {
     return res.status(400).json({ error: 'email, password, full_name and city are mandatory!' });
+  }
+  if (role !== undefined && !['dispatcher', 'super_admin'].includes(role)) {
+    return res.status(400).json({ error: 'role must be dispatcher or super_admin' });
+  }
+  if (typeof password !== 'string' || password.length < 8) {
+    return res.status(400).json({ error: 'password must be at least 8 characters' });
   }
 
   try {
@@ -22,7 +28,7 @@ router.post('/register', authenticate, requireRole('super_admin'), async (req, r
       `INSERT INTO dispatchers (email, password_hash, full_name, city, role)
        VALUES ($1, $2, $3, $4, COALESCE($5, 'dispatcher'))
        RETURNING id, email, full_name, city, role, created_at`,
-      [email, password_hash, full_name, city, role]
+      [String(email).trim().toLowerCase(), password_hash, full_name, city, role ?? null]
     );
 
     res.status(201).json(result.rows[0]);
@@ -36,7 +42,7 @@ router.post('/register', authenticate, requireRole('super_admin'), async (req, r
 });
 
 router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+  const { email, password } = req.body ?? {};
 
   if (!email || !password) {
     return res.status(400).json({ error: 'email and password are mandatory!' });
@@ -44,8 +50,8 @@ router.post('/login', async (req, res) => {
 
   try {
     const result = await pool.query(
-      'SELECT id, email, password_hash, full_name, city, role FROM dispatchers WHERE email = $1',
-      [email]
+      'SELECT id, email, password_hash, full_name, city, role FROM dispatchers WHERE lower(email) = $1',
+      [String(email).trim().toLowerCase()]
     );
     const dispatcher = result.rows[0];
 

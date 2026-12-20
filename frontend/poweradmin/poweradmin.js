@@ -1,4 +1,5 @@
 import { api, session } from '../shared/api-client.js';
+import { esc } from '../shared/live.js';
 
 // ============================================================
 // SafeOut — PowerAdmin (Panou SuperAdmin / ONG)
@@ -63,7 +64,7 @@ window.doLogin = async function() {
 
         await loadAllData();
         renderAll();
-        setInterval(pollLiveData, 5000);
+        startPolling();
 
     } catch (error) {
         console.error('Login failed:', error);
@@ -71,8 +72,19 @@ window.doLogin = async function() {
     }
 };
 
+let pollTimer = null;
+function startPolling() {
+    stopPolling();
+    pollTimer = setInterval(pollLiveData, 5000);
+}
+function stopPolling() {
+    if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
 window.doLogout = function() {
+    stopPolling();
     session.clear();
+    VENUES = []; DISPATCHERS = []; QRCODES = []; EVIDENCE = []; INCIDENTS = [];
     document.getElementById('appShell').classList.add('hidden');
     document.getElementById('loginScreen').classList.remove('hidden');
     const p = document.getElementById('loginPass');
@@ -109,7 +121,7 @@ window.switchPage = function(id, event) {
     document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
     document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
     document.getElementById(`page-${id}`).classList.add('active');
-    if(event && event.currentTarget) event.currentTarget.classList.add('active');
+    document.querySelectorAll(`.nav-item[data-page="${id}"]`).forEach(n => n.classList.add('active'));
     document.getElementById('topbarTitle').textContent = TITLES[id];
     
     if (id === 'dashboard') renderDashboard();
@@ -160,28 +172,28 @@ function renderVenues() {
     document.getElementById('venuesTable').innerHTML = vs.length ? vs.map(v => {
         const count = v.id ? QRCODES.filter(q => q.venue_id === v.id).length : 0;
         return `<tr>
-            <td class="cell-main">${v.name}</td>
-            <td style="text-transform:capitalize">${v.type}</td>
-            <td>${v.city || ''}</td>
+            <td class="cell-main">${esc(v.name)}</td>
+            <td style="text-transform:capitalize">${esc(v.type || '')}</td>
+            <td>${esc(v.city || '')}</td>
             <td>${count} codes</td>
             <td><span class="status-pill ${v.active ? 'active' : 'inactive'}">${v.active ? 'Active' : 'Inactive'}</span></td>
             <td>
-                <button class="table-action" onclick="editVenue('${v.id}')">Edit</button>
-                <button class="table-action" onclick="deleteVenue('${v.id}')">Delete</button>
+                <button class="table-action" onclick="editVenue(${Number(v.id)})">Edit</button>
+                <button class="table-action" onclick="deleteVenue(${Number(v.id)})">Delete</button>
             </td>
         </tr>`;
-    }).join('') : empty(`No venues${ACCOUNT_ROLE === 'super_admin' ? '' : ' in ' + ACCOUNT_CITY} yet.`);
+    }).join('') : empty(`No venues${ACCOUNT_ROLE === 'super_admin' ? '' : ' in ' + esc(ACCOUNT_CITY)} yet.`);
 }
 
 function renderDispatchers() {
     document.getElementById('dispatchersTable').innerHTML = DISPATCHERS.length ? DISPATCHERS.map(d => 
         `<tr>
-            <td class="cell-main">${d.name || d.full_name}</td>
-            <td style="color:var(--text2)">${d.email}</td>
-            <td>${d.city || '—'}</td>
-            <td style="text-transform:capitalize">${d.role}</td>
+            <td class="cell-main">${esc(d.full_name)}</td>
+            <td style="color:var(--text2)">${esc(d.email)}</td>
+            <td>${esc(d.city || '—')}</td>
+            <td style="text-transform:capitalize">${esc(String(d.role).replace('_', ' '))}</td>
             <td><span class="status-pill ${d.active ? 'active' : 'inactive'}">${d.active ? 'Active' : 'Suspended'}</span></td>
-            <td><button class="table-action" onclick="deleteDispatcher('${d.id}')">Delete</button></td>
+            <td><button class="table-action" onclick="deleteDispatcher(${Number(d.id)})">Delete</button></td>
         </tr>`
     ).join('') : empty('No dispatchers yet.');
 }
@@ -196,17 +208,17 @@ function renderQR() {
     }
 
     grid.innerHTML = list.map((q, idx) => {
-        const locBadge = (q.lat && q.lng) ? '<div style="font-size:9px;color:var(--teal);margin-bottom:8px">&#128205; Fixed location</div>' : '<div style="font-size:9px;color:var(--text3);margin-bottom:8px">&#128225; GPS (street)</div>';
-        const place = q.placement ? `<div class="qr-venue">${q.placement}</div>` : '';
-        const cityTag = q.city ? `<div style="font-size:9px;color:var(--text3)">${q.city}</div>` : '';
+        const locBadge = (q.latitude != null && q.longitude != null) ? '<div style="font-size:9px;color:var(--teal);margin-bottom:8px">&#128205; Fixed location</div>' : '<div style="font-size:9px;color:var(--text3);margin-bottom:8px">&#128225; GPS (street)</div>';
+        const place = q.placement ? `<div class="qr-venue">${esc(q.placement)}</div>` : '';
+        const cityTag = q.city ? `<div style="font-size:9px;color:var(--text3)">${esc(q.city)}</div>` : '';
         return `<div class="qr-card">
             <div class="qr-visual" id="qrimg-${idx}"></div>
-            <div class="qr-code-label">${q.code}</div>
-            <div class="qr-venue">${q.venue || q.venue_name}</div>
+            <div class="qr-code-label">${esc(q.code)}</div>
+            <div class="qr-venue">${esc(q.venue_name || '')}</div>
             ${place}${cityTag}${locBadge}
-            <div class="qr-scans">${q.scans || 0} scans</div>
-            <button class="table-action" onclick="downloadQR(${idx}, '${q.code}')">Download PNG</button>
-            <button class="table-action" onclick="deleteQR('${q.id}')">Delete</button>
+            <div class="qr-scans">${Number(q.scans) || 0} scans</div>
+            <button class="table-action" onclick="downloadQR(${idx})">Download PNG</button>
+            <button class="table-action" onclick="deleteQR(${Number(q.id)})">Delete</button>
         </div>`;
     }).join('');
 
@@ -214,7 +226,7 @@ function renderQR() {
         const el = document.getElementById(`qrimg-${idx}`);
         if (el && typeof QRCode !== 'undefined') { 
             el.innerHTML = '';
-            const url = `${window.location.origin}/pwa/pwa.html?q=${encodeURIComponent(q.code)}`;
+            const url = `${window.location.origin}/pwa?q=${encodeURIComponent(q.code)}`;
             try { new QRCode(el, { text: url, width: 72, height: 72, colorDark: '#1C1C1E', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.H }); } catch (e) { el.textContent = 'QR'; }
         }
     });
@@ -225,34 +237,58 @@ function renderEvidence() {
         const hold = e.legal_hold;
         const inc = String(e.incident_id ?? '—');
         const type = e.file_type || 'file';
-        const viewBtn = `<button class="table-action" onclick="${type === 'audio' ? 'playEvidence' : 'viewEvidence'}('${e.id}')">${type === 'audio' ? 'Play' : 'View'}</button>`;
+        const viewBtn = `<button class="table-action" onclick="${type === 'audio' ? 'playEvidence' : 'viewEvidence'}(${Number(e.id)})">${type === 'audio' ? 'Play' : 'View'}</button>`;
         return `<tr>
-            <td class="cell-main">#${inc}</td>
-            <td style="text-transform:capitalize">${type}</td>
+            <td class="cell-main">#${esc(inc)}</td>
+            <td style="text-transform:capitalize">${esc(type)}</td>
             <td style="color:var(--text2)">${new Date(e.uploaded_at).toLocaleDateString()}</td>
             <td><span class="status-pill ${hold ? 'active' : 'inactive'}">${hold ? 'Legal hold' : 'None'}</span></td>
-            <td>${viewBtn}<button class="table-action" onclick="toggleHold('${e.id}', ${!hold})">${hold ? 'Release' : 'Hold'}</button></td>
+            <td>${viewBtn}<button class="table-action" onclick="toggleHold(${Number(e.id)}, ${!hold})">${hold ? 'Release' : 'Hold'}</button></td>
         </tr>`;
     }).join('');
     const tbody = document.getElementById('evidenceTable');
     if (tbody) tbody.innerHTML = rows || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No evidence yet</td></tr>';
 }
 
-window.viewEvidence = async function(evidenceId) {
-    try {
-        const item = await api.getEvidence(evidenceId);
-        const win = window.open('');
-        win.document.write(`<img src="${item.storage_url}" style="max-width:100%">`);
-    } catch (e) { alert('Eroare la încărcarea dovezii.'); }
-};
+// Evidence is fetched as a Blob with the admin's token and shown through an object URL.
+// Server-provided data is never written into HTML, so a malicious upload cannot run script.
+function showEvidenceViewer(build) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out';
+    const cleanups = [];
+    const close = () => { overlay.remove(); cleanups.forEach((fn) => fn()); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey);
+    overlay.appendChild(build(cleanups));
+    document.body.appendChild(overlay);
+}
 
-window.playEvidence = async function(evidenceId) {
+async function openEvidence(evidenceId, kind) {
     try {
-        const item = await api.getEvidence(evidenceId);
-        const audio = new Audio(item.storage_url);
-        audio.play();
-    } catch (e) { alert('Eroare la încărcarea dovezii.'); }
-};
+        const blob = await api.getEvidenceContent(evidenceId);
+        const url = URL.createObjectURL(blob);
+        showEvidenceViewer((cleanups) => {
+            cleanups.push(() => URL.revokeObjectURL(url));
+            if (kind === 'audio') {
+                const audio = document.createElement('audio');
+                audio.controls = true; audio.autoplay = true; audio.src = url;
+                cleanups.push(() => audio.pause());
+                return audio;
+            }
+            const img = document.createElement('img');
+            img.alt = 'Evidence #' + evidenceId;
+            img.style.cssText = 'max-width:100%;max-height:100%;border-radius:8px';
+            img.src = url;
+            return img;
+        });
+    } catch (e) {
+        alert(e && e.status === 404 ? 'No viewable content is stored for this evidence.' : 'Could not load the evidence.');
+    }
+}
+
+window.viewEvidence = (evidenceId) => openEvidence(evidenceId, 'photo');
+window.playEvidence = (evidenceId) => openEvidence(evidenceId, 'audio');
 
 function renderReport() {
     const set = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };
@@ -308,7 +344,7 @@ async function geocodeCity(cityName) {
 
 // ---- Operațiuni CRUD (API Calls) ----
 window.editVenue = async function(id) {
-    const v = VENUES.find(x => x.id === id); if (!v) return;
+    const v = VENUES.find(x => String(x.id) === String(id)); if (!v) return;
     const name = prompt('Venue name:', v.name); if (!name) return;
     const type = prompt('Type:', v.type);
 
@@ -337,16 +373,16 @@ window.deleteDispatcher = async function(dispatcherId) {
     } catch (e) { alert("Eroare la ștergerea dispecerului."); }
 };
 
-/*window.deleteQR = async function(id) {
-    if (!confirm('Delete QR code?')) return;
+window.deleteQR = async function(id) {
+    const q = QRCODES.find(x => String(x.id) === String(id)); if (!q) return;
+    if (!confirm(`Delete QR "${q.code}"? Any printed copy of this code will stop working.`)) return;
     try {
-        await api.delete(`/qrcodes/${id}`);
-        await loadAllData();
+        await api.deleteQr(q.id);
+        QRCODES = await api.listQrcodes();
         renderQR();
-    } catch (e) { alert("Eroare la ștergerea codului QR."); }
-};*/
-
-window.deleteQR = null; // dezactivat intenționat — folosește toggleHold pe rândul de QR pentru a dezactiva, nu șterge
+        renderDashboard();
+    } catch (e) { alert(e.message || 'Could not delete the QR code.'); }
+};
 
 window.toggleHold = async function(evidenceId, newState) {
     try {
@@ -376,13 +412,13 @@ window.openModal = function(type) {
   document.getElementById('modalFields').innerHTML = cfg.fields.map((f, idx) => {
     if (f[1] === 'venueselect') {
       const vs = ACCOUNT_ROLE === 'super_admin' ? VENUES : VENUES.filter(v => (v.city || '') === ACCOUNT_CITY);
-      const opts = vs.map(v => `<option value="${v.id}">${v.name} (${v.city || '?'})</option>`).join('');
+      const opts = vs.map(v => `<option value="${Number(v.id)}">${esc(v.name)} (${esc(v.city || '?')})</option>`).join('');
       return `<div class="field"><label>Venue</label><select id="mf-${idx}" class="modal-select" onchange="onVenueSelect(this.value)"><option value="">— Choose a venue —</option>${opts}<option value="__street__">Street / public (pin manually)</option></select></div>`;
     }
     if (f[1] === 'map') {
       return `<div class="field" id="qrMapWrap" style="display:none"><label id="qrMapLabel">Click the map to place the pin</label><div id="qrMap" class="qr-map"></div><div id="qrPinStatus" style="font-size:11px;color:var(--text3)">No pin set yet. Click the location.</div></div>`;
     }
-    return `<div class="field"><label>${f[0]}</label><input id="mf-${idx}" type="${f[1]}" placeholder="${f[2]}"></div>`;
+    return `<div class="field"><label>${esc(f[0])}</label><input id="mf-${idx}" type="${esc(f[1])}" placeholder="${esc(f[2])}"></div>`;
   }).join('');
 
   document.getElementById('modalOverlay').classList.add('open');
@@ -499,7 +535,9 @@ window.mockExport = function(type) {
   alert(`Export ${type} — funcționalitate demonstrativă, neconectată la un generator real de fișiere.`);
 };
 
-window.downloadQR = function(idx, code) {
+window.downloadQR = function(idx) {
+  const list = ACCOUNT_ROLE === 'super_admin' ? QRCODES : QRCODES.filter(q => (q.city || '') === ACCOUNT_CITY);
+  const code = list[idx] ? list[idx].code : 'code';
   const el = document.getElementById(`qrimg-${idx}`);
   const img = el && (el.querySelector('img') || el.querySelector('canvas'));
   if (!img) { alert('QR not ready'); return; }

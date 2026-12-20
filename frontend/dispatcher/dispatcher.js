@@ -97,10 +97,11 @@ function toDisplay(raw) {
     createdAt: raw.created_at,
     updated: raw.updated_at || '',
     message: raw.victim_message || '',
+    notes: raw.notes || '',
     lat: num(raw.latitude), lng: num(raw.longitude),
   };
 }
-const cardHash = (i) => [i.updated, i.status, i.lat, i.lng, i.live, i.message, i.placement, i.venue, i.qr, i.fixed].join('|');
+const cardHash = (i) => [i.updated, i.status, i.lat, i.lng, i.live, i.message, i.notes, i.placement, i.venue, i.qr, i.fixed].join('|');
 
 function applyServerList(rows) {
   const list = rows.filter((r) => r.situation_type !== 'contact').map(toDisplay);
@@ -130,6 +131,7 @@ function cardHTML(inc) {
     (inc.live ? '<div class="inc-meta-item" style="color:#ff5c5c;font-size:10px;font-weight:700">&#128308; LIVE &middot; tracking</div>' : '') + '</div>' +
     (inc.placement ? '<div class="inc-msg" style="border-left-color:var(--amber-border);color:var(--amber)">&#128682; ' + esc(inc.placement) + '</div>' : '') +
     (inc.message ? '<div class="inc-msg">"' + esc(inc.message) + '"</div>' : '') +
+    (inc.notes ? '<div class="inc-notes" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(255,255,255,.04);font-size:12px;color:var(--text2);white-space:pre-wrap">&#128221; ' + esc(inc.notes) + '</div>' : '') +
     '<div class="inc-actions">' + actions + '<button class="inc-btn secondary" data-action="notes">Notes</button></div>' +
     '<div class="notes-box" data-local="notes"><textarea class="notes-area" placeholder="Add operational notes..."></textarea>' +
     '<button class="notes-submit" data-action="save-note">Save note</button></div></div>';
@@ -333,18 +335,21 @@ function toast(message) {
 }
 const errMsg = (e) => (e && e.status === 0 ? 'Cannot reach the server. Try again.' : (e && e.message) || 'Something went wrong.');
 
+// Card ids come from data-key attributes (strings); incident ids from the API are numbers.
+const findIncident = (id) => S.incidents.find((i) => String(i.id) === String(id));
+
 async function setStatus(id, status) {
-  const inc = S.incidents.find((i) => i.id === id);
+  const inc = findIncident(id);
   if (!inc || inc.status === status) return;
   const prev = inc.status;
-  inc.status = status; S.pending.set(id, status); renderAll();
+  inc.status = status; S.pending.set(inc.id, status); renderAll();
   try {
-    await api.patchIncident(id, { status });
+    await api.patchIncident(inc.id, { status });
   } catch (e) {
-    const cur = S.incidents.find((i) => i.id === id); if (cur) cur.status = prev;
+    const cur = findIncident(id); if (cur) cur.status = prev;
     toast(errMsg(e)); renderAll();
   } finally {
-    S.pending.delete(id); poller.refresh();
+    S.pending.delete(inc.id); poller.refresh();
   }
 }
 async function call112(id) {
@@ -357,6 +362,7 @@ async function saveNote(id, card) {
   try {
     await api.logAction(id, { action_type: 'note_added', note: text });
     ta.value = ''; card.querySelector('.notes-box').classList.remove('open'); toast('Note saved.');
+    poller.refresh();
   } catch (e) { toast(errMsg(e)); }
 }
 
@@ -397,7 +403,7 @@ async function changePassword() {
   const msg = $('passMsg');
   const show = (text, ok) => { if (msg) { msg.style.display = 'block'; msg.textContent = text; msg.style.color = ok ? '#4ecfaa' : '#ff8080'; } };
   if (!cur) return show('Enter your current password.', false);
-  if (np.length < 6) return show('New password must be at least 6 characters.', false);
+  if (np.length < 8) return show('New password must be at least 8 characters.', false);
   if (np !== np2) return show('New passwords do not match.', false);
   if (np === cur) return show('New password must be different from the current one.', false);
   try {

@@ -13,10 +13,12 @@ import dispatchersRouter from './routes/dispatchers.js';
 import qrcodesRouter from './routes/qrcodes.js';
 import auditLogRouter from './routes/auditLog.js';
 import venuesRouter from './routes/venues.js';
-import evidenceRouter from './routes/evidence.js';
+import evidenceRouter, { evidenceUploadRouter } from './routes/evidence.js';
 import contactPingsRouter from './routes/contactPings.js';
+import { resolveTrustProxy } from './config.js';
 
 const app = express();
+app.set('trust proxy', resolveTrustProxy());
 
 app.use(express.json());
 
@@ -42,7 +44,21 @@ const locationLimiter = rateLimit({
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const frontendPath = path.join(__dirname, '../../frontend');
-app.use(express.static(frontendPath));
+
+// HTML pages are served directly at their clean URLs (no 301 to a trailing-slash URL, which
+// costs a round trip when someone in danger scans a QR code). The victim app is also the
+// home page. Static assets are served without directory redirects or index files.
+const PAGES = {
+  '/': 'pwa/pwa.html',
+  '/pwa': 'pwa/pwa.html',
+  '/track': 'track/track.html',
+  '/dispatcher': 'dispatcher/dispatcher.html',
+  '/poweradmin': 'poweradmin/poweradmin.html',
+};
+for (const [route, file] of Object.entries(PAGES)) {
+  app.get(route, (req, res) => res.sendFile(path.join(frontendPath, file)));
+}
+app.use(express.static(frontendPath, { index: false, redirect: false }));
 
 app.use('/auth/login', authLimiter);
 // Pe /incidents: actualizările de locație live au buget mai mare; restul – limita publică normală.
@@ -58,6 +74,7 @@ app.use('/evidence', publicApiLimiter);
 app.use('/contact-pings', publicApiLimiter);
 
 app.use('/health', healthRouter);
+app.use('/incidents', evidenceUploadRouter);
 app.use('/incidents', incidentsRouter);
 app.use('/auth', authRouter);
 app.use('/dispatchers', dispatchersRouter);
@@ -67,35 +84,7 @@ app.use('/venues', venuesRouter);
 app.use('/evidence', evidenceRouter);
 app.use('/contact-pings', contactPingsRouter);
 
-app.get('/pwa', (req, res) => res.sendFile(path.join(frontendPath, '/pwa', 'pwa.html')));
-app.get('/track', (req, res) => res.sendFile(path.join(frontendPath, '/track', 'track.html')));
-app.get('/dispatcher', (req, res) => res.sendFile(path.join(frontendPath, '/dispatcher', 'dispatcher.html')));
-app.get('/poweradmin', (req, res) => res.sendFile(path.join(frontendPath, '/poweradmin', 'poweradmin.html')));
-app.get('/', (req, res) => {
-    res.sendFile(path.join(frontendPath, 'index.html'));
-});
-
 app.use(notFoundHandler);   // orice rută nepotrivită
-app.use(errorHandler); 
+app.use(errorHandler);
 
-const port = process.env.PORT || 3000;
-
-const server = app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
-});
-
-process.on('SIGTERM', () => {
-  console.log('Shutting down the server on SIGTERM');
-  server.close(() => {
-    console.log('Server closed');
-    process.exit(0);
-  });
-});
-
-process.on('SIGINT', () => {
-  console.log('Shutting down the server on SIGINT');
-  server.close(() => {
-    console.log('Server closed');
-    process.exit(0);
-  });
-}); 
+export default app;
