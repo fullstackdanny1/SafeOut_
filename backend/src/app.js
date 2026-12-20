@@ -76,26 +76,6 @@ app.get('/', (req, res) => {
 });
 
 app.use(notFoundHandler);   // orice rută nepotrivită
-app.use(errorHandler); 
+app.use(errorHandler);
 
-const port = process.env.PORT || 3000;
-
-const server = app.listen(port, () => {
-  console.log(`Server running on port ${port}`);
-});
-
-process.on('SIGTERM', () => {
-  console.log('Shutting down the server on SIGTERM');
-  server.close(() => {
-    console.log('Server closed');
-    process.exit(0);
-  });
-});
-
-process.on('SIGINT', () => {
-  console.log('Shutting down the server on SIGINT');
-  server.close(() => {
-    console.log('Server closed');
-    process.exit(0);
-  });
-}); 
+export default app;
