@@ -333,18 +333,21 @@ function toast(message) {
 }
 const errMsg = (e) => (e && e.status === 0 ? 'Cannot reach the server. Try again.' : (e && e.message) || 'Something went wrong.');
 
+// Card ids come from data-key attributes (strings); incident ids from the API are numbers.
+const findIncident = (id) => S.incidents.find((i) => String(i.id) === String(id));
+
 async function setStatus(id, status) {
-  const inc = S.incidents.find((i) => i.id === id);
+  const inc = findIncident(id);
   if (!inc || inc.status === status) return;
   const prev = inc.status;
-  inc.status = status; S.pending.set(id, status); renderAll();
+  inc.status = status; S.pending.set(inc.id, status); renderAll();
   try {
-    await api.patchIncident(id, { status });
+    await api.patchIncident(inc.id, { status });
   } catch (e) {
-    const cur = S.incidents.find((i) => i.id === id); if (cur) cur.status = prev;
+    const cur = findIncident(id); if (cur) cur.status = prev;
     toast(errMsg(e)); renderAll();
   } finally {
-    S.pending.delete(id); poller.refresh();
+    S.pending.delete(inc.id); poller.refresh();
   }
 }
 async function call112(id) {
