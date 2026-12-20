@@ -341,6 +341,10 @@ async function uploadEvidence(incidentId, updateToken, photos, audio) {
 }
 
 // ---- 4. Record incident (POST /incidents) ----
+const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// Phones and tablets (iPadOS reports itself as a Mac with a touch screen).
+const IS_MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+  || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 const NO_LOCATION = { lat: null, lng: null, accuracy: null, method: 'unavailable' };
 
 function qrFixedLocation() {
@@ -530,6 +534,7 @@ function stopLiveTracking() {
 // limit reached), the old buttons that open WhatsApp/SMS on the phone are offered instead.
 // The victim's position keeps updating on the server while the page stays open.
 let contactIncident = null;   // one incident (and one tracking link) for every contact alerted
+let contactLocP = null;       // location lookup started when the sheet opens
 
 function openSheet() {
   const sheet = document.getElementById('sheetOverlay');
@@ -546,6 +551,9 @@ function openSheet() {
   if (name) name.placeholder = d.contact_name_ph;
   setContactStatus('');
   showContactFallback(false);
+  // Start looking for a fix now, while the person types the number, so the incident (and
+  // the contact's map) has a location from the start.
+  if (!contactIncident && !contactLocP && !qrFixedLocation()) contactLocP = getLocation({ maxWaitMs: 20000 });
   sheet.classList.add('open');
 }
 function closeSheet() {
@@ -579,7 +587,10 @@ async function pickContact() {
 // makes sure live tracking runs for it. Returns the incident, or null if it couldn't be created.
 async function ensureContactIncident() {
   if (!contactIncident) {
-    const loc = qrFixedLocation() || await getLocation({ maxWaitMs: 5000 });
+    // Use the lookup started when the sheet opened, but wait at most 5 s more for it.
+    const pending = contactLocP || getLocation({ maxWaitMs: 5000 });
+    const loc = qrFixedLocation() || await Promise.race([pending, sleep(5000).then(() => ({ ...NO_LOCATION }))]);
+    contactLocP = null;
     const res = await recordIncident('contact', { live_tracking: true, __loc: loc });
     if (res && res.id && res.update_token && res.share_token) contactIncident = { ...res, __loc: loc };
     else return { failed: true, loc };
@@ -652,11 +663,21 @@ async function sendToContact(channel) {
   showScreen('screen-success');
   closeSheet();
 
+  // Never navigate THIS tab to another site: that unloads SafeOut and live tracking stops for good.
+  // App links (whatsapp:, sms:) hand over to the app and leave this page loaded underneath.
   if (channel === 'whatsapp') {
     let wa = raw.replace(/\D/g, '');
     if (wa.startsWith('00')) wa = wa.slice(2);
     else if (wa.startsWith('0')) wa = '40' + wa.slice(1);   // Romanian local -> international
-    window.location.href = 'https://wa.me/' + wa + '?text=' + encodeURIComponent(body);
+    const text = encodeURIComponent(body);
+    if (IS_MOBILE) {
+      window.location.href = 'whatsapp://send?phone=' + wa + '&text=' + text;
+    } else {
+      const webUrl = 'https://wa.me/' + wa + '?text=' + text;
+      const win = window.open(webUrl, '_blank');
+      if (win) win.opener = null;
+      else window.location.href = webUrl;   // popup blocked: sending the link matters more
+    }
   } else {
     const num = raw.replace(/[^\d+]/g, '');
     const sep = /(iPhone|iPad|Macintosh)/.test(navigator.userAgent) ? '&' : '?';
