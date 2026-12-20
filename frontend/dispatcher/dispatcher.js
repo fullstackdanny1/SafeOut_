@@ -397,7 +397,7 @@ async function changePassword() {
   const msg = $('passMsg');
   const show = (text, ok) => { if (msg) { msg.style.display = 'block'; msg.textContent = text; msg.style.color = ok ? '#4ecfaa' : '#ff8080'; } };
   if (!cur) return show('Enter your current password.', false);
-  if (np.length < 6) return show('New password must be at least 6 characters.', false);
+  if (np.length < 8) return show('New password must be at least 8 characters.', false);
   if (np !== np2) return show('New passwords do not match.', false);
   if (np === cur) return show('New password must be different from the current one.', false);
   try {

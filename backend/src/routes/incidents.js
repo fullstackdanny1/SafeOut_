@@ -3,20 +3,22 @@ import { pool, queryAsDispatcher } from '../db/db.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
+import {
+  parseId, optionalId, requireEnum, optionalEnum, requireString, optionalString,
+  optionalBoolean, latitude, longitude, accuracy, requireUuid,
+} from '../utils/validate.js';
 
 const router = express.Router();
 const ALLOWED_STATUSES = ['pending', 'acknowledged', 'resolved'];
+const SITUATION_TYPES = ['emergency', 'escort', 'contact'];
+const LOCATION_METHODS = ['gps', 'wifi', 'qr_fixed'];
+const ACTION_TYPES = ['called_112', 'note_added'];
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 router.post('/', asyncHandler(async (req, res) => {
-  const {
-    situation_type, city, qr_code_id, venue_name, placement,
-    latitude, longitude, location_accuracy_m, location_method,
-    live_tracking, victim_message
-  } = req.body;
-
-  if (!situation_type || !city) {
-    throw new AppError(400, 'Date lipsă', 'situation_type și city sunt obligatorii');
-  }
+  const b = req.body ?? {};
+  const situationType = requireEnum(b.situation_type, SITUATION_TYPES, 'situation_type');
+  const city = requireString(b.city, 'city', { max: 100 });
 
   const result = await queryAsDispatcher(
     { city, role: '' },
@@ -26,9 +28,12 @@ router.post('/', asyncHandler(async (req, res) => {
        live_tracking, victim_message
      ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      RETURNING *`,
-    [situation_type, city, qr_code_id ?? null, venue_name ?? null, placement ?? null,
-     latitude ?? null, longitude ?? null, location_accuracy_m ?? null, location_method ?? null,
-     live_tracking ?? false, victim_message ?? null]
+    [situationType, city, optionalId(b.qr_code_id, 'qr_code_id'),
+     optionalString(b.venue_name, 'venue_name'), optionalString(b.placement, 'placement'),
+     latitude(b.latitude), longitude(b.longitude), accuracy(b.location_accuracy_m),
+     optionalEnum(b.location_method, LOCATION_METHODS, 'location_method'),
+     optionalBoolean(b.live_tracking, 'live_tracking') ?? false,
+     optionalString(b.victim_message, 'victim_message', { max: 500 })]
   );
   res.status(201).json(result.rows[0]);
 }));
@@ -36,12 +41,12 @@ router.post('/', asyncHandler(async (req, res) => {
 // Public — victima trimite poziția live cât ține pagina deschisă (112 / 119).
 // Securizat prin update_token primit la crearea incidentului; RLS cere potrivirea orașului.
 router.patch('/:id/location', asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { latitude, longitude, location_accuracy_m, update_token, city } = req.body;
-
-  if (latitude == null || longitude == null || !update_token || !city) {
-    throw new AppError(400, 'Date lipsă', 'latitude, longitude, update_token și city sunt obligatorii');
-  }
+  const id = parseId(req.params.id);
+  const b = req.body ?? {};
+  const lat = latitude(b.latitude, { optional: false });
+  const lng = longitude(b.longitude, { optional: false });
+  const updateToken = requireUuid(b.update_token, 'update_token');
+  const city = requireString(b.city, 'city', { max: 100 });
 
   const result = await queryAsDispatcher(
     { city, role: '' },
@@ -50,7 +55,7 @@ router.patch('/:id/location', asyncHandler(async (req, res) => {
            location_method = 'gps', location_updated_at = now()
      WHERE id = $4 AND update_token = $5
      RETURNING id`,
-    [latitude, longitude, location_accuracy_m ?? null, id, update_token]
+    [lat, lng, accuracy(b.location_accuracy_m), id, updateToken]
   );
 
   if (result.rowCount === 0) {
@@ -65,6 +70,9 @@ router.patch('/:id/location', asyncHandler(async (req, res) => {
 // Contextul super_admin ocolește RLS pe oraș; tokenul e secretul care gestionează accesul.
 router.get('/track/:token', asyncHandler(async (req, res) => {
   const { token } = req.params;
+  if (!UUID_RE.test(token)) {
+    throw new AppError(404, 'Link invalid', 'Link invalid sau expirat');
+  }
   const result = await queryAsDispatcher(
     { city: '', role: 'super_admin' },
     `SELECT latitude, longitude, location_accuracy_m, location_updated_at,
@@ -87,8 +95,8 @@ router.get('/', authenticate, asyncHandler(async (req, res) => {
 }));
 
 router.patch('/:id', authenticate, asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { status } = req.body;
+  const id = parseId(req.params.id);
+  const status = req.body?.status;
 
   if (!status || !ALLOWED_STATUSES.includes(status)) {
     throw new AppError(400, 'Status invalid', `status trebuie să fie unul din: ${ALLOWED_STATUSES.join(', ')}`);
@@ -116,12 +124,9 @@ router.patch('/:id', authenticate, asyncHandler(async (req, res) => {
 }));
 
 router.post('/:id/actions', authenticate, asyncHandler(async (req, res) => {
-  const { id } = req.params;
-  const { action_type, note } = req.body;
-
-  if (!action_type) {
-    throw new AppError(400, 'Date lipsă', 'action_type este obligatoriu');
-  }
+  const id = parseId(req.params.id);
+  const action_type = requireEnum(req.body?.action_type, ACTION_TYPES, 'action_type');
+  const note = optionalString(req.body?.note, 'note', { max: 2000 });
 
   const detailText = note ? `Incident #${id}: ${note}` : `Incident #${id}`;
 
