@@ -104,6 +104,7 @@ export const api = {
   deleteVenue: (venueId) => request('DELETE', `${ROUTES.venues}/${id(venueId)}`),
 
   addQr: (body) => request('POST', ROUTES.qr, { body }),
+  deleteQr: (qrId) => request('DELETE', `${ROUTES.qr}/${id(qrId)}`),
   toggleQrActive: (code, active) => request('PATCH', `${ROUTES.qr}/${id(code)}`, { body: { active } }),
   listQrcodes: (o = {}) => request('GET', ROUTES.qr, { signal: o.signal }),
 
