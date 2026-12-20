@@ -15,8 +15,10 @@ import auditLogRouter from './routes/auditLog.js';
 import venuesRouter from './routes/venues.js';
 import evidenceRouter from './routes/evidence.js';
 import contactPingsRouter from './routes/contactPings.js';
+import { resolveTrustProxy } from './config.js';
 
 const app = express();
+app.set('trust proxy', resolveTrustProxy());
 
 app.use(express.json());
 
