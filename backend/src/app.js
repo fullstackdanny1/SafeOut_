@@ -15,6 +15,7 @@ import auditLogRouter from './routes/auditLog.js';
 import venuesRouter from './routes/venues.js';
 import evidenceRouter, { evidenceUploadRouter } from './routes/evidence.js';
 import contactPingsRouter from './routes/contactPings.js';
+import notifyContactRouter from './routes/notifyContact.js';
 import { resolveTrustProxy } from './config.js';
 
 const app = express();
@@ -75,6 +76,7 @@ app.use('/contact-pings', publicApiLimiter);
 
 app.use('/health', healthRouter);
 app.use('/incidents', evidenceUploadRouter);
+app.use('/incidents', notifyContactRouter);
 app.use('/incidents', incidentsRouter);
 app.use('/auth', authRouter);
 app.use('/dispatchers', dispatchersRouter);

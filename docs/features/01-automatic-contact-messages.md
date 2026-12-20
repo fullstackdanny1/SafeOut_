@@ -46,7 +46,7 @@ The person enters a phone number and taps one button. The **server** sends the a
 
 - **Auth:** header `X-Update-Token`, the incident's secret update token. Only the device that created the incident has it.
 - **Body:** `{ "phone": "+40 7xx xxx xxx", "lang": "ro|en|de", "sender_name": "optional" }`
-- **Response 201:** `{ "results": [{ "channel": "sms", "status": "queued" }, { "channel": "whatsapp", "status": "failed" }] }`
+- **Response 201:** `{ "recipient": "+40******001", "results": [{ "channel": "sms", "status": "queued" }, { "channel": "whatsapp", "status": "failed" }] }`; 502 when no channel was accepted; 429 when a limit is reached.
 - **No provider configured:** `503` with `type: .../messaging-unavailable`. The PWA then falls back to the old `wa.me` / `sms:` links, so the feature never breaks.
 
 ### Message content: fixed on the server
@@ -59,7 +59,7 @@ The client **cannot** send free text; otherwise the endpoint could be used to se
 
 Rules:
 
-- `{name}` is the optional sender name: letters, spaces, `-`, `'` and `.` only, at most 30 characters. Without a name, the neutral words "Cineva" / "Someone" / "Jemand" are used.
+- `{name}` is the optional sender name: letters, spaces, `-` and `'` only (no digits or dots, so nothing reads as a link), at most 30 characters. Without a name, the neutral words "Cineva" / "Someone" / "Jemand" are used.
 - The recipient doesn't know SafeOut's number, so the name is what tells them who needs help.
 - `{link}` is `/track?t=<share_token>` on the public base URL (`PUBLIC_BASE_URL`), never taken from the request.
 
@@ -71,7 +71,7 @@ The endpoint is public and every message costs money ("SMS pumping" fraud), so a
 | --- | --- |
 | Valid incident `update_token` required | always |
 | Destination country allowlist | `MESSAGING_ALLOWED_COUNTRY_CODES`, default `40` (Romania) |
-| Recipients per incident | 3 |
+| Recipients per incident | 3, each alerted at most twice (one retry) |
 | Requests per IP | 10 per hour (dedicated rate limiter) |
 | Messages per day, all users | `MESSAGING_DAILY_LIMIT`, default 300 (circuit breaker) |
 

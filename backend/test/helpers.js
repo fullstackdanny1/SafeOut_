@@ -20,7 +20,7 @@ export async function migrate() {
 // Wipe every data table between tests. RLS does not apply to TRUNCATE.
 export async function resetDb() {
   await pool.query(`
-    TRUNCATE evidence, incidents, qrcodes, venues, audit_log, contact_pings, dispatchers
+    TRUNCATE contact_messages, evidence, incidents, qrcodes, venues, audit_log, contact_pings, dispatchers
     RESTART IDENTITY CASCADE
   `);
 }
