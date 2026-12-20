@@ -238,21 +238,45 @@ function renderEvidence() {
     if (tbody) tbody.innerHTML = rows || '<tr><td colspan="5" style="text-align:center;color:var(--text3)">No evidence yet</td></tr>';
 }
 
-window.viewEvidence = async function(evidenceId) {
-    try {
-        const item = await api.getEvidence(evidenceId);
-        const win = window.open('');
-        win.document.write(`<img src="${item.storage_url}" style="max-width:100%">`);
-    } catch (e) { alert('Eroare la încărcarea dovezii.'); }
-};
+// Evidence is fetched as a Blob with the admin's token and shown through an object URL.
+// Server-provided data is never written into HTML, so a malicious upload cannot run script.
+function showEvidenceViewer(build) {
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:24px;cursor:zoom-out';
+    const cleanups = [];
+    const close = () => { overlay.remove(); cleanups.forEach((fn) => fn()); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => { if (e.key === 'Escape') close(); };
+    overlay.addEventListener('click', (e) => { if (e.target === overlay) close(); });
+    document.addEventListener('keydown', onKey);
+    overlay.appendChild(build(cleanups));
+    document.body.appendChild(overlay);
+}
 
-window.playEvidence = async function(evidenceId) {
+async function openEvidence(evidenceId, kind) {
     try {
-        const item = await api.getEvidence(evidenceId);
-        const audio = new Audio(item.storage_url);
-        audio.play();
-    } catch (e) { alert('Eroare la încărcarea dovezii.'); }
-};
+        const blob = await api.getEvidenceContent(evidenceId);
+        const url = URL.createObjectURL(blob);
+        showEvidenceViewer((cleanups) => {
+            cleanups.push(() => URL.revokeObjectURL(url));
+            if (kind === 'audio') {
+                const audio = document.createElement('audio');
+                audio.controls = true; audio.autoplay = true; audio.src = url;
+                cleanups.push(() => audio.pause());
+                return audio;
+            }
+            const img = document.createElement('img');
+            img.alt = 'Evidence #' + evidenceId;
+            img.style.cssText = 'max-width:100%;max-height:100%;border-radius:8px';
+            img.src = url;
+            return img;
+        });
+    } catch (e) {
+        alert(e && e.status === 404 ? 'No viewable content is stored for this evidence.' : 'Could not load the evidence.');
+    }
+}
+
+window.viewEvidence = (evidenceId) => openEvidence(evidenceId, 'photo');
+window.playEvidence = (evidenceId) => openEvidence(evidenceId, 'audio');
 
 function renderReport() {
     const set = (id, v) => { const el = document.getElementById(id); if(el) el.textContent = v; };

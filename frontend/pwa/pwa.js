@@ -257,7 +257,7 @@ async function capturePhoto(facing) {
     canvas.height = video.videoHeight || 480;
     canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
     stream.getTracks().forEach(t => t.stop());
-    return canvas.toDataURL('image/jpeg', 0.7);
+    return await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.7));
   } catch (e) { return null; }
 }
 
@@ -279,18 +279,20 @@ async function captureAudio(seconds) {
     rec.stop();
     await done;
     stream.getTracks().forEach(t => t.stop());
-    const blob = new Blob(chunks, { type: chunks[0] ? chunks[0].type : 'audio/webm' });
-    return await new Promise(resolve => { const fr = new FileReader(); fr.onloadend = () => resolve(fr.result); fr.readAsDataURL(blob); });
+    if (!chunks.length) return null;
+    return new Blob(chunks, { type: rec.mimeType || chunks[0].type || 'audio/webm' });
   } catch (e) { return null; }
 }
 
-async function uploadEvidence(incidentId, photos, audio) {
-  if (!incidentId) return;
+// Uploads the captured Blobs as raw files. The update_token proves this device created the incident.
+async function uploadEvidence(incidentId, updateToken, photos, audio) {
+  if (!incidentId || !updateToken) return;
   const uploads = [];
-  if (photos && photos.back) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'photo', storage_url: photos.back }));
-  if (photos && photos.front) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'photo', storage_url: photos.front }));
-  if (audio) uploads.push(api.addEvidence({ incident_id: incidentId, file_type: 'audio', storage_url: audio }));
-  await Promise.allSettled(uploads);
+  if (photos && photos.back) uploads.push(api.uploadEvidence(incidentId, 'photo', photos.back, updateToken));
+  if (photos && photos.front) uploads.push(api.uploadEvidence(incidentId, 'photo', photos.front, updateToken));
+  if (audio) uploads.push(api.uploadEvidence(incidentId, 'audio', audio, updateToken));
+  const results = await Promise.allSettled(uploads);
+  results.filter(r => r.status === 'rejected').forEach(r => console.warn('Evidence upload failed:', r.reason));
 }
 
 // ---- 4. Record incident (POST /incidents) ----
@@ -397,7 +399,7 @@ async function confirmAct() {
 
   if (withEvidence && incidentId) {
     Promise.all([captureBothPhotos(), captureAudio(5)])
-      .then(([photos, audio]) => uploadEvidence(incidentId, photos, audio))
+      .then(([photos, audio]) => uploadEvidence(incidentId, res.update_token, photos, audio))
       .catch(err => console.warn('Could not collect media evidence:', err));
   }
 }

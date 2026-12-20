@@ -13,7 +13,7 @@ import dispatchersRouter from './routes/dispatchers.js';
 import qrcodesRouter from './routes/qrcodes.js';
 import auditLogRouter from './routes/auditLog.js';
 import venuesRouter from './routes/venues.js';
-import evidenceRouter from './routes/evidence.js';
+import evidenceRouter, { evidenceUploadRouter } from './routes/evidence.js';
 import contactPingsRouter from './routes/contactPings.js';
 import { resolveTrustProxy } from './config.js';
 
@@ -60,6 +60,7 @@ app.use('/evidence', publicApiLimiter);
 app.use('/contact-pings', publicApiLimiter);
 
 app.use('/health', healthRouter);
+app.use('/incidents', evidenceUploadRouter);
 app.use('/incidents', incidentsRouter);
 app.use('/auth', authRouter);
 app.use('/dispatchers', dispatchersRouter);
