@@ -1,0 +1,36 @@
+import { test, before, beforeEach, after } from 'node:test';
+import assert from 'node:assert/strict';
+import request from 'supertest';
+import app from '../src/app.js';
+import { queryAsDispatcher } from '../src/db/db.js';
+import { migrate, resetDb, closeDb } from './helpers.js';
+
+let incident;
+
+before(migrate);
+beforeEach(async () => {
+  await resetDb();
+  incident = (await request(app).post('/incidents').send({ situation_type: 'contact', city: 'Oradea', live_tracking: true })).body;
+});
+after(closeDb);
+
+const update = (body) => request(app).patch(`/incidents/${incident.id}/location`)
+  .send({ update_token: incident.update_token, city: 'Oradea', latitude: 47.07, longitude: 21.92, ...body });
+const stored = async () => (await queryAsDispatcher({ role: 'super_admin' },
+  'SELECT location_method, location_accuracy_m FROM incidents WHERE id = $1', [incident.id])).rows[0];
+
+test('an accurate live fix is labelled gps', async () => {
+  assert.equal((await update({ location_accuracy_m: 12 })).status, 204);
+  assert.deepEqual(await stored(), { location_method: 'gps', location_accuracy_m: '12' });
+});
+
+test('a coarse live fix is not labelled gps', async () => {
+  assert.equal((await update({ location_accuracy_m: 900 })).status, 204);
+  assert.equal((await stored()).location_method, 'wifi');
+  assert.equal((await update({})).status, 204);
+  assert.equal((await stored()).location_method, 'wifi', 'unknown accuracy is not gps');
+});
+
+test('a live update needs the incident update_token', async () => {
+  assert.equal((await update({ update_token: incident.share_token })).status, 404);
+});

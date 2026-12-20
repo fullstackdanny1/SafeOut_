@@ -173,7 +173,14 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .contact-send{flex:1;border:none;border-radius:12px;padding:15px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .contact-send.wa{background:#25d366;color:#04231a}
 .contact-send.sms{background:var(--teal);color:#04231a}
+.contact-send.alert{width:100%;background:var(--teal);color:#04231a}
+.contact-send:disabled{opacity:.6;cursor:wait}
 .contact-send:active{opacity:.85}
+.contact-send-row[hidden]{display:none}
+.contact-status{font-size:13px;color:var(--text2);line-height:1.5;text-align:center;min-height:0;margin:10px 0 0}
+.contact-status:empty{margin:0}
+.contact-status.err{color:#ff8a80}
+.contact-send-row{margin-top:10px}
 .contact-note{font-size:11px;color:var(--text3);line-height:1.5;text-align:center;margin-top:12px}
 
 /* ---- escort / safe places ---- */
@@ -364,11 +371,14 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
       <div class="sheet-body">
         <input id="contactNumber" class="contact-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+40 7xx xxx xxx">
         <div id="contactPickWrap"></div>
-        <div class="contact-send-row">
+        <input id="contactSender" class="contact-input" type="text" autocomplete="given-name" maxlength="30" placeholder="Your name (optional)">
+        <button id="contactAlertBtn" class="contact-send alert" onclick="alertContact()" data-i18n="contact_send">Send alert</button>
+        <div id="contactStatus" class="contact-status" role="status" aria-live="polite"></div>
+        <div id="contactFallback" class="contact-send-row" hidden>
           <button class="contact-send wa" onclick="sendToContact('whatsapp')">WhatsApp</button>
           <button class="contact-send sms" onclick="sendToContact('sms')">SMS</button>
         </div>
-        <div class="contact-note" data-i18n="contact_note">A live map link is sent. Keep this page open so your location keeps updating.</div>
+        <div class="contact-note" data-i18n="contact_note">SafeOut texts them a live map link by SMS and WhatsApp. Keep this page open so your location keeps updating.</div>
       </div>
     </div>
   </div>

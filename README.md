@@ -43,6 +43,26 @@ GRANT USAGE, CREATE ON SCHEMA public TO safeout_app;
 At startup the server checks the role it is connected as. In production it refuses to start
 if the role bypasses RLS; elsewhere it logs a warning.
 
+## Automatic alerts (SMS + WhatsApp)
+
+When a victim enters a trusted contact's number, the server texts that person the live-tracking
+link by SMS and WhatsApp, so the victim never leaves the page. Sending goes through Twilio and is
+off until configured (see the "Automatic alerts" block in `.env.example`). While it is off, or if
+sending fails, the app falls back to opening WhatsApp/SMS on the victim's phone.
+
+To turn it on in production:
+
+1. Create a Twilio account and buy a number (or Messaging Service) that can send SMS to Romania.
+2. Register a WhatsApp sender and get one message template per language approved, with
+   `{{1}}` = the sender's name and `{{2}}` = the tracking link.
+3. Set the secrets on Fly:
+   `fly secrets set MESSAGING_PROVIDER=twilio PUBLIC_BASE_URL=https://<app>.fly.dev TWILIO_ACCOUNT_SID=… TWILIO_AUTH_TOKEN=… TWILIO_SMS_FROM=… TWILIO_WHATSAPP_FROM=… TWILIO_WHATSAPP_CONTENT_SID_RO=… TWILIO_WHATSAPP_CONTENT_SID_EN=… TWILIO_WHATSAPP_CONTENT_SID_DE=…`
+4. Run `npm run migrate` (adds the `contact_messages` table).
+
+Abuse limits: numbers only from `MESSAGING_ALLOWED_COUNTRY_CODES`, 3 contacts per incident,
+10 alerts per hour per connection, `MESSAGING_DAILY_LIMIT` messages per day in total. Only a
+masked number is stored. Design: [`docs/features/01-automatic-contact-messages.md`](docs/features/01-automatic-contact-messages.md).
+
 ## Tests
 
 ```bash
