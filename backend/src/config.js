@@ -14,3 +14,29 @@ export function resolveTrustProxy(env = process.env) {
   if (/^\d+$/.test(raw)) return Number(raw);
   return raw; // e.g. "loopback, 10.0.0.0/8"
 }
+
+export function assertJwtSecret(env = process.env) {
+  const secret = env.JWT_SECRET;
+  if (!secret || secret.length < 32) {
+    throw new Error('JWT_SECRET must be set and at least 32 characters long');
+  }
+}
+
+// RLS is the city boundary. A superuser or BYPASSRLS role ignores every policy, which
+// silently gives every dispatcher access to every city.
+export async function checkDatabaseRole(pool, { production = process.env.NODE_ENV === 'production' } = {}) {
+  const { rows } = await pool.query(
+    'SELECT current_user AS name, rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'
+  );
+  const role = rows[0];
+  if (role && (role.rolsuper || role.rolbypassrls)) {
+    const message =
+      `Database role "${role.name}" is a superuser or has BYPASSRLS, so row-level security ` +
+      'is NOT enforced and dispatchers can see every city. Connect as a dedicated role ' +
+      '(see README.md, "Database role").';
+    if (production) throw new Error(message);
+    console.warn(`WARNING: ${message}`);
+    return false;
+  }
+  return true;
+}
