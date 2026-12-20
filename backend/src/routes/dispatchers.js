@@ -4,7 +4,7 @@ import { pool } from '../db/db.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
-import { parseId } from '../utils/validate.js';
+import { parseId, optionalString } from '../utils/validate.js';
 import { requireRole } from '../middleware/requireRole.js';
 
 const router = express.Router();
@@ -28,9 +28,16 @@ router.get('/', authenticate, requireRole('super_admin'), asyncHandler(async (re
 }));
 
 router.patch('/me', authenticate, asyncHandler(async (req, res) => {
-  const { full_name, city } = req.body;
-  if (!full_name && !city) {
-    throw new AppError(400, 'Date lipsă', 'Trebuie trimis cel puțin full_name sau city');
+  const b = req.body ?? {};
+  const fullName = optionalString(b.full_name, 'full_name', { max: 100 });
+  const city = optionalString(b.city, 'city', { max: 100 });
+  if (!fullName && !city) {
+    throw new AppError(400, 'Invalid input', 'Send at least full_name or city');
+  }
+  // The city is the RLS boundary: only a super_admin may move it. A dispatcher who could
+  // change their own city would see another city's incidents after their next login.
+  if (city && req.dispatcher.role !== 'super_admin') {
+    throw new AppError(403, 'Forbidden', 'Only an administrator can change a dispatcher\'s city');
   }
 
   const result = await pool.query(
@@ -39,8 +46,11 @@ router.patch('/me', authenticate, asyncHandler(async (req, res) => {
          city = COALESCE($2, city)
      WHERE id = $3
      RETURNING id, email, full_name, city, role`,
-    [full_name ?? null, city ?? null, req.dispatcher.id]
+    [fullName, city, req.dispatcher.id]
   );
+  if (result.rowCount === 0) {
+    throw new AppError(404, 'Dispatcher not found', 'This account no longer exists');
+  }
   res.json(result.rows[0]);
 }));
 
