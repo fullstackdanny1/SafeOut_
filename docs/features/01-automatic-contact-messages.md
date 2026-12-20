@@ -1,6 +1,6 @@
 # Feature 1: Automatic WhatsApp and SMS alerts to a trusted contact
 
-- **Status:** In progress
+- **Status:** Implemented (backend + PWA). Needs a Twilio account, an approved WhatsApp sender and templates before it sends real messages.
 - **Scope:** Feature 1 from the owner's feature list, plus making sure the location comes from fresh, high-accuracy positions
 - **Out of scope (later features):**
   - Tracking that continues when the tab or browser is closed (2)
