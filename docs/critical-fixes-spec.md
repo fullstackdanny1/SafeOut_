@@ -1,10 +1,30 @@
 # SafeOut: Critical Fixes Specification
 
-- **Status:** Planned, not yet implemented
+- **Status:** Implemented on branch `claude/youthful-fermi-90siu3`, except the steps in 0.1 that need a person (see the status table)
 - **Scope:** Critical security issues and broken features found in the December 2026 code review
 - **Out of scope:** New features (tracked separately) and the medium/low items in the review's backlog (see section 5)
 
 Each item lists the **problem**, **where** it is, the **fix**, and **acceptance criteria**.
+
+## Implementation status
+
+| Item | Status | Verified by |
+| --- | --- | --- |
+| 0.1 Hard-coded credentials | Removed from the code. **The password still has to be changed by its owner; it stays in git history.** | grep over the repository |
+| 1.1 Evidence XSS | Done | `test/evidence.test.js`, admin viewer checked in Chromium |
+| 1.2 Evidence city scoping | Done (RLS on `evidence`, plus a city filter) | `test/evidence.test.js` |
+| 1.3 Dispatcher self city change | Done | `test/dispatchers.test.js` |
+| 1.4 RLS-bypassing database role | Done (startup check, README) | `test/config.test.js`, manual startup as a superuser |
+| 1.5 Missing `JWT_SECRET` | Done | `test/config.test.js`, manual startup |
+| 2.1 Rate limit behind Fly proxy | Done | `test/config.test.js` |
+| 2.2 Notes not saved | Done | `test/notes.test.js` (fails on the old code), dispatcher UI in Chromium |
+| 2.3 Evidence uploads / storage | Done (bytea, interim) | `test/evidence.test.js`, 112 flow in Chromium with fake camera/mic |
+| 2.4 Input validation | Done | `test/validation.test.js` |
+| 3.1 Admin portal | Done (see the correction in 3.1) | admin portal in Chromium |
+| 3.2 Acknowledge/Resolve | Done | dispatcher UI in Chromium |
+| 3.3 Notes display | Done | dispatcher UI in Chromium |
+| 3.4 112 timing / evidence capture | Done | 112 flow timed in Chromium |
+| 3.5 Outdated page at `/` | Done (and no more page redirects) | `test/pages.test.js`, Chromium |
 Each item should be its own commit (or small group of related commits) on the development branch, with a message that describes the change.
 
 ---
@@ -99,9 +119,10 @@ Each item should be its own commit (or small group of related commits) on the de
 ## 3. Frontend: broken features
 
 ### 3.1 The admin portal runs only the old mock code
+- **Correction (found during implementation):** the original review said the module never loaded. That was wrong: Express redirected `/poweradmin` to `/poweradmin/`, so the relative script path worked. The old localStorage script was inside an HTML comment, so it did not run either, but the comment (with the credentials from 0.1) was still sent to every visitor.
 - **Problems:**
-  - `poweradmin.html` loads `<script type="module" src="poweradmin.js">` with a relative path. At the URL `/poweradmin` this resolves to `/poweradmin.js`, which doesn't exist (404), so the real API-backed module never runs.
-  - What does run is an old inline script (~530 lines) that keeps data in `localStorage` and holds the hard-coded credentials (0.1).
+  - `poweradmin.html` loaded its module by a relative path that only worked because of that redirect.
+  - The commented-out legacy script (~530 lines) still shipped the hard-coded credentials (0.1).
   - In the module itself:
     - `window.deleteQR = null`, so the Delete button throws an error.
     - `editVenue` compares a string id with a number id, so editing never works.
@@ -109,7 +130,7 @@ Each item should be its own commit (or small group of related commits) on the de
     - Each login starts another `setInterval`, so polls pile up.
     - QR cards read `q.lat`/`q.lng`, but the API fields are `latitude`/`longitude`.
 - **Fix:**
-  - Delete the inline script, and load the module from `/poweradmin/poweradmin.js`.
+  - Delete the commented-out legacy script, and load the module from `/poweradmin/poweradmin.js`.
   - Escape every interpolated value with the shared `esc()` helper.
   - Compare ids as strings, implement `deleteQR` through `DELETE /qrcodes/:id`, and keep a single polling interval that is cleared on logout.
   - Use the safe evidence viewer from 1.1.
