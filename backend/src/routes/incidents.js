@@ -13,6 +13,9 @@ const ALLOWED_STATUSES = ['pending', 'acknowledged', 'resolved'];
 const SITUATION_TYPES = ['emergency', 'escort', 'contact'];
 const LOCATION_METHODS = ['gps', 'wifi', 'qr_fixed'];
 const ACTION_TYPES = ['called_112', 'note_added'];
+// Browsers do not say whether a fix came from GPS; a fix this accurate effectively did.
+const GPS_ACCURACY_M = 50;
+const methodForAccuracy = (acc) => (acc !== null && acc <= GPS_ACCURACY_M ? 'gps' : 'wifi');
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 router.post('/', asyncHandler(async (req, res) => {
@@ -47,15 +50,16 @@ router.patch('/:id/location', asyncHandler(async (req, res) => {
   const lng = longitude(b.longitude, { optional: false });
   const updateToken = requireUuid(b.update_token, 'update_token');
   const city = requireString(b.city, 'city', { max: 100 });
+  const acc = accuracy(b.location_accuracy_m);
 
   const result = await queryAsDispatcher(
     { city, role: '' },
     `UPDATE incidents
        SET latitude = $1, longitude = $2, location_accuracy_m = $3,
-           location_method = 'gps', location_updated_at = now()
-     WHERE id = $4 AND update_token = $5
+           location_method = $4, location_updated_at = now()
+     WHERE id = $5 AND update_token = $6
      RETURNING id`,
-    [lat, lng, accuracy(b.location_accuracy_m), id, updateToken]
+    [lat, lng, acc, methodForAccuracy(acc), id, updateToken]
   );
 
   if (result.rowCount === 0) {

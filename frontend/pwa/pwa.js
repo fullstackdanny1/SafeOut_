@@ -231,15 +231,36 @@ async function fetchQRInfo() {
   }
 }
 
-function getLocation() {
+// Browsers decide whether a position comes from GPS, Wi-Fi or the cell network; a web page can
+// only ask for the most accurate source (enableHighAccuracy) and refuse cached positions
+// (maximumAge: 0). The first fix is often coarse and GPS refines it within seconds, so we keep
+// watching and return the most accurate fix seen: as soon as one is good enough, or after maxWaitMs.
+const GPS_ACCURACY_M = 50;           // fixes at least this accurate are treated as GPS
+const toLoc = (p) => ({
+  lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy,
+  method: p.coords.accuracy <= GPS_ACCURACY_M ? 'gps' : 'wifi',
+});
+
+function getLocation({ maxWaitMs = 8000, goodEnoughM = 25 } = {}) {
   return new Promise(resolve => {
-    if (!navigator.geolocation) return resolve({ lat: null, lng: null, accuracy: null, method: 'unavailable' });
-    navigator.geolocation.getCurrentPosition(
-      p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy, method: p.coords.accuracy < 50 ? 'gps' : 'wifi' }),
-      () => resolve({ lat: null, lng: null, accuracy: null, method: 'unavailable' }),
-      // first GPS fix on a phone can take 10-30s; 5s was too short and often returned null
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+    if (!navigator.geolocation) return resolve({ ...NO_LOCATION });
+    let best = null, done = false, watchId = null, timer = null;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      if (watchId !== null) navigator.geolocation.clearWatch(watchId);
+      clearTimeout(timer);
+      resolve(best ? toLoc(best) : { ...NO_LOCATION });
+    };
+    watchId = navigator.geolocation.watchPosition(
+      p => {
+        if (!best || p.coords.accuracy < best.coords.accuracy) best = p;
+        if (p.coords.accuracy <= goodEnoughM) finish();
+      },
+      err => { if (err.code === err.PERMISSION_DENIED) finish(); },   // other errors: keep waiting
+      { enableHighAccuracy: true, maximumAge: 0, timeout: maxWaitMs }
     );
+    timer = setTimeout(finish, maxWaitMs);
   });
 }
 
@@ -411,7 +432,7 @@ async function confirmAct() {
 
   // Live location: keep sending the victim's position to dispatch while the page stays open.
   if (live && res && res.id && res.update_token) {
-    startLiveTracking(res.id, res.update_token, res.city);
+    startLiveTracking(res.id, res.update_token, res.city, accuracyOf(res));
   }
 
   // Upload each file as soon as it is captured (photos take ~1 s, audio 5 s).
@@ -427,11 +448,13 @@ async function confirmAct() {
 // Sends the victim's position to the server as it changes, so dispatch can follow
 // the moving dot even if the victim can't say where they are. Works only while the
 // page stays open (browser limitation); auto-stops after 30 minutes.
-let liveWatchId = null, liveStopTimer = null, liveLastSent = 0;
+let liveWatchId = null, liveStopTimer = null, liveLastSent = 0, liveLastAccuracy = Infinity;
 let liveIncidentId = null, liveToken = null, liveCity = null;
 
 function sendFix(pos) {
   if (liveIncidentId == null || !liveToken) return;
+  liveLastSent = Date.now();
+  liveLastAccuracy = pos.coords.accuracy;
   api.updateLocation(liveIncidentId, {
     latitude: pos.coords.latitude,
     longitude: pos.coords.longitude,
@@ -441,19 +464,32 @@ function sendFix(pos) {
   }).catch(() => {});
 }
 
-function startLiveTracking(incidentId, token, city) {
+// Send at most one update every 8 s, except when accuracy improves a lot (e.g. GPS locks on
+// after a coarse network fix): then send right away, at most every 1 s. A fix much worse than
+// one sent in the last 30 s is skipped, so a coarse network fix never overwrites a GPS fix.
+function shouldSend(pos) {
+  const since = Date.now() - liveLastSent;
+  const acc = pos.coords.accuracy;
+  if (since < 30000 && acc > Math.max(liveLastAccuracy * 2, GPS_ACCURACY_M)) return false;
+  if (since >= 8000) return true;
+  return since >= 1000 && acc < liveLastAccuracy / 2;
+}
+
+// Accuracy (metres) of the location the incident was created with; pg numerics arrive as strings.
+const accuracyOf = (inc) => (inc && inc.latitude != null && inc.location_accuracy_m != null ? Number(inc.location_accuracy_m) : undefined);
+
+// initialAccuracy: accuracy of the fix the incident was created with, if any.
+function startLiveTracking(incidentId, token, city, initialAccuracy) {
   stopLiveTracking();
   if (!navigator.geolocation) return;
-  liveIncidentId = incidentId; liveToken = token; liveCity = city; liveLastSent = 0;
+  liveIncidentId = incidentId; liveToken = token; liveCity = city;
+  const hasFix = Number.isFinite(initialAccuracy);
+  liveLastSent = hasFix ? Date.now() : 0;
+  liveLastAccuracy = hasFix ? initialAccuracy : Infinity;
   liveWatchId = navigator.geolocation.watchPosition(
-    pos => {
-      const now = Date.now();
-      if (now - liveLastSent < 8000) return;   // throttle: at most one update / 8s
-      liveLastSent = now;
-      sendFix(pos);
-    },
+    pos => { if (shouldSend(pos)) sendFix(pos); },
     () => {},
-    { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 }
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
   );
   liveStopTimer = setTimeout(stopLiveTracking, 30 * 60 * 1000);
 }
@@ -510,7 +546,7 @@ async function sendToContact(channel) {
   let link = '';
   if (res && res.id && res.share_token) {
     link = window.location.origin + '/track?t=' + encodeURIComponent(res.share_token);
-    if (res.update_token) startLiveTracking(res.id, res.update_token, res.city);
+    if (res.update_token) startLiveTracking(res.id, res.update_token, res.city, accuracyOf(res));
   } else if (loc.lat && loc.lng) {
     link = 'https://maps.google.com/?q=' + loc.lat + ',' + loc.lng;   // fallback: static link
   }
@@ -683,7 +719,7 @@ document.addEventListener('DOMContentLoaded', () => {
       liveLastSent = 0;
       navigator.geolocation.getCurrentPosition(
         p => sendFix(p), () => {},
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 }
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }
   });
