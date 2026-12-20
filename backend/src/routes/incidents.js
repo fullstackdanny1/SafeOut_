@@ -1,5 +1,5 @@
 import express from 'express';
-import { pool, queryAsDispatcher } from '../db/db.js';
+import { queryAsDispatcher, withDispatcherContext } from '../db/db.js';
 import { authenticate } from '../middleware/authenticate.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
 import { AppError } from '../utils/AppError.js';
@@ -127,25 +127,35 @@ router.post('/:id/actions', authenticate, asyncHandler(async (req, res) => {
   const id = parseId(req.params.id);
   const action_type = requireEnum(req.body?.action_type, ACTION_TYPES, 'action_type');
   const note = optionalString(req.body?.note, 'note', { max: 2000 });
-
-  const detailText = note ? `Incident #${id}: ${note}` : `Incident #${id}`;
-
-  await pool.query(
-    `INSERT INTO audit_log (dispatcher_id, action, detail) VALUES ($1, $2, $3)`,
-    [req.dispatcher.id, action_type, detailText]
-  );
-
-  if (note) {
-    await pool.query(
-      `UPDATE incidents
-       SET notes = CASE
-         WHEN notes IS NULL OR notes = '' THEN $1
-         ELSE notes || E'\n' || $1
-       END
-       WHERE id = $2`,
-      [note, id]
-    );
+  if (action_type === 'note_added' && !note) {
+    throw new AppError(400, 'Invalid input', 'note is required for note_added');
   }
+
+  // One transaction under the dispatcher's RLS context: the incident must be visible
+  // to this dispatcher, the note is appended, and only then is the action audited.
+  await withDispatcherContext(req.dispatcher, async (client) => {
+    const found = await client.query(
+      'SELECT id FROM incidents WHERE id = $1 FOR UPDATE',
+      [id]
+    );
+    if (found.rowCount === 0) {
+      throw new AppError(404, 'Incident not found', 'The incident does not exist or you do not have access to it');
+    }
+
+    if (note) {
+      await client.query(
+        `UPDATE incidents
+         SET notes = CASE WHEN notes IS NULL OR notes = '' THEN $1 ELSE notes || E'\n' || $1 END
+         WHERE id = $2`,
+        [note, id]
+      );
+    }
+
+    await client.query(
+      'INSERT INTO audit_log (dispatcher_id, action, detail) VALUES ($1, $2, $3)',
+      [req.dispatcher.id, action_type, note ? `Incident #${id}: ${note}` : `Incident #${id}`]
+    );
+  });
 
   res.status(201).json({ status: 'logged' });
 }));

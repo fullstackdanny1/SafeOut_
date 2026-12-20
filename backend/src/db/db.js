@@ -32,24 +32,26 @@ pool.on('error', (err) => {
   console.error('Unexpected error on idle Postgres client', err);
 });
 
-export async function queryAsDispatcher(dispatcher, queryText, params = []) {
+// Runs `work(client)` inside one transaction with the RLS context set for this
+// dispatcher (city + role). Every query that touches city-scoped data must go
+// through here, otherwise the RLS policies see no city and match no rows.
+export async function withDispatcherContext(dispatcher, work) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    await client.query(`SELECT set_config('app.current_city', $1, true)`, [dispatcher.city]);
-    await client.query(`SELECT set_config('app.current_role', $1, true)`, [dispatcher.role]);
-
-    const result = await client.query(queryText, params);
-
+    await client.query(`SELECT set_config('app.current_city', $1, true)`, [dispatcher.city ?? '']);
+    await client.query(`SELECT set_config('app.current_role', $1, true)`, [dispatcher.role ?? '']);
+    const result = await work(client);
     await client.query('COMMIT');
     return result;
   } catch (err) {
-    await client.query('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
   } finally {
     client.release();
   }
 }
 
-
-
+export function queryAsDispatcher(dispatcher, queryText, params = []) {
+  return withDispatcherContext(dispatcher, (client) => client.query(queryText, params));
+}
