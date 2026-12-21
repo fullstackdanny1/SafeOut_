@@ -115,9 +115,19 @@ Ce face pagina web după modificările din ramura curentă.
     linkul gata scrise, iar pagina SafeOut rămâne încărcată dedesubt. Ecranul următor are și un buton
     **„Deschide SMS”**, pentru cazul în care telefonul nu a deschis singur aplicația.
   - **Pe calculator:** pagina spune că trimiterea automată nu e configurată și că de pe calculator nu se
-    pot trimite SMS-uri, deci persoana trebuie să deschidă SafeOut pe telefon.
+    pot trimite SMS-uri. Rămâne butonul WhatsApp (mai jos).
   - Pagina află dinainte dacă trimiterea automată e disponibilă (`GET /messaging/status`), așa că
     arată direct butonul potrivit.
+- **Butonul „Trimite pe WhatsApp” e mereu disponibil**, pe telefon și pe calculator, indiferent dacă
+  trimiterea automată funcționează:
+  - **pe telefon** se deschide aplicația WhatsApp (`whatsapp://send`) cu mesajul și linkul gata scrise,
+    iar pagina SafeOut rămâne încărcată dedesubt;
+  - **pe calculator** se deschide WhatsApp Web (`wa.me`) într-un tab nou, iar tabul SafeOut rămâne
+    deschis și trimite locația în continuare;
+  - ecranul următor are un buton **„Deschide WhatsApp”**, pentru cazul în care nu s-a deschis singur.
+- **Recomandarea de a folosi telefonul:** pe calculator, fereastra „Anunță pe cineva” spune că pentru
+  partajarea locației e recomandat să se folosească SafeOut de pe telefon, pentru că un calculator nu
+  are GPS și locația lui e doar aproximativă. Pe telefon mesajul nu apare.
 - **Starea locației e mereu vizibilă**, în fereastra de alertă și în bara de partajare:
   - „Se caută locația…”;
   - „Locație ±12 m”, cu mențiunea „aproximativă” peste 100 m;
@@ -283,7 +293,13 @@ Scop: **urmărirea continuă**, cu ecranul blocat, zile la rând, lucrul pe care
 - Aplicație deghizată: nume și pictogramă neutre, plus o notificare neutră. Pe Android, notificarea e
   obligatorie cât timp urmărirea rulează în fundal.
 
-### 5.4 Constrângeri
+### 5.4 Recomandarea aplicației pe web
+
+- Când aplicația există, pagina web va recomanda, lângă recomandarea de a folosi telefonul, și
+  descărcarea aplicației pentru partajarea locației (de exemplu, un link către Google Play / App Store).
+- Până atunci pagina **nu** pomenește aplicația, ci doar recomandă folosirea SafeOut de pe telefon.
+
+### 5.5 Constrângeri
 
 - Google Play și App Store verifică strict aplicațiile cu locație în fundal. E nevoie de un motiv clar
   de siguranță, de o politică de confidențialitate și de explicații în aplicație.
