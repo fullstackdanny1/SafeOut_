@@ -16,6 +16,7 @@ import venuesRouter from './routes/venues.js';
 import evidenceRouter, { evidenceUploadRouter } from './routes/evidence.js';
 import contactPingsRouter from './routes/contactPings.js';
 import notifyContactRouter from './routes/notifyContact.js';
+import messagingRouter from './routes/messaging.js';
 import { resolveTrustProxy } from './config.js';
 
 const app = express();
@@ -73,6 +74,7 @@ app.use('/incidents', (req, res, next) => {
 });
 app.use('/evidence', publicApiLimiter);
 app.use('/contact-pings', publicApiLimiter);
+app.use('/messaging', publicApiLimiter);
 
 app.use('/health', healthRouter);
 app.use('/incidents', evidenceUploadRouter);
@@ -85,6 +87,7 @@ app.use('/audit-log', auditLogRouter);
 app.use('/venues', venuesRouter);
 app.use('/evidence', evidenceRouter);
 app.use('/contact-pings', contactPingsRouter);
+app.use('/messaging', messagingRouter);
 
 app.use(notFoundHandler);   // orice rută nepotrivită
 app.use(errorHandler);
