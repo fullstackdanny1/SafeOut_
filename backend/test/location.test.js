@@ -51,7 +51,36 @@ test('the tracking link shows the last stored location and when it was taken', a
   assert.equal((await update({ location_accuracy_m: 8 })).status, 204);
   const tracked = (await request(app).get(`/incidents/track/${incident.share_token}`)).body;
   assert.deepEqual(Object.keys(tracked).sort(), ['created_at', 'latitude', 'location_accuracy_m',
-    'location_updated_at', 'longitude', 'situation_type', 'status', 'venue_name'], 'only location fields');
+    'location_updated_at', 'longitude', 'sharing_stopped_at', 'situation_type', 'status', 'venue_name'],
+  'only location fields');
   assert.equal(Number(tracked.latitude), 47.07);
   assert.ok(tracked.location_updated_at);
+});
+
+const stop = (body) => request(app).post(`/incidents/${incident.id}/stop-sharing`)
+  .send({ update_token: incident.update_token, city: 'Oradea', ...body });
+
+test('stopping the share keeps the last location and refuses new updates', async () => {
+  assert.equal((await update({ location_accuracy_m: 8 })).status, 204);
+  assert.equal((await stop({})).status, 204);
+  assert.equal((await stop({})).status, 204, 'stopping twice is fine');
+
+  const tracked = (await request(app).get(`/incidents/track/${incident.share_token}`)).body;
+  assert.ok(tracked.sharing_stopped_at, 'the contact sees that sharing was stopped');
+  assert.equal(Number(tracked.latitude), 47.07, 'and still sees the last location');
+
+  const late = await update({ latitude: 46.77, longitude: 23.6 });
+  assert.equal(late.status, 409);
+  assert.equal(late.body.type, 'https://safeout.app/problems/sharing-stopped');
+  assert.equal(Number((await request(app).get(`/incidents/track/${incident.share_token}`)).body.latitude), 47.07);
+});
+
+test('only the device that created the incident can stop the share', async () => {
+  assert.equal((await stop({ update_token: incident.share_token })).status, 404, 'the contact cannot stop it');
+  assert.equal((await stop({ update_token: 'nope' })).status, 400);
+  assert.equal((await stop({ city: 'Cluj' })).status, 404, 'another city cannot reach it');
+  assert.equal((await request(app).post('/incidents/abc/stop-sharing').send({})).status, 400);
+  const tracked = (await request(app).get(`/incidents/track/${incident.share_token}`)).body;
+  assert.equal(tracked.sharing_stopped_at, null);
+  assert.equal((await update({})).status, 204, 'tracking still works');
 });

@@ -53,20 +53,49 @@ router.patch('/:id/location', asyncHandler(async (req, res) => {
   const city = requireString(b.city, 'city', { max: 100 });
   const acc = accuracy(b.location_accuracy_m);
 
+  await withDispatcherContext({ city, role: '' }, async (client) => {
+    const result = await client.query(
+      `UPDATE incidents
+         SET latitude = $1, longitude = $2, location_accuracy_m = $3,
+             location_method = $4, location_updated_at = now()
+       WHERE id = $5 AND update_token = $6 AND sharing_stopped_at IS NULL
+       RETURNING id`,
+      [lat, lng, acc, methodForAccuracy(acc), id, updateToken]
+    );
+    if (result.rowCount > 0) return;
+    const stopped = await client.query(
+      'SELECT 1 FROM incidents WHERE id = $1 AND update_token = $2 AND sharing_stopped_at IS NOT NULL',
+      [id, updateToken]
+    );
+    if (stopped.rowCount > 0) throw sharingStopped();
+    throw new AppError(404, 'Incident inexistent', 'Incident inexistent sau token invalid');
+  });
+
+  res.status(204).send();
+}));
+
+const sharingStopped = () => new AppError(409, 'Sharing stopped',
+  'Location sharing was stopped for this incident', 'https://safeout.app/problems/sharing-stopped');
+
+// Public: the person stops sharing their location ("Stop sharing" in the PWA).
+// Authorised by the incident's update_token, like location updates. Idempotent.
+// The contact's link keeps showing the last location, marked as stopped.
+router.post('/:id/stop-sharing', asyncHandler(async (req, res) => {
+  const id = parseId(req.params.id);
+  const b = req.body ?? {};
+  const updateToken = requireUuid(b.update_token, 'update_token');
+  const city = requireString(b.city, 'city', { max: 100 });
+
   const result = await queryAsDispatcher(
     { city, role: '' },
-    `UPDATE incidents
-       SET latitude = $1, longitude = $2, location_accuracy_m = $3,
-           location_method = $4, location_updated_at = now()
-     WHERE id = $5 AND update_token = $6
+    `UPDATE incidents SET sharing_stopped_at = COALESCE(sharing_stopped_at, now())
+     WHERE id = $1 AND update_token = $2
      RETURNING id`,
-    [lat, lng, acc, methodForAccuracy(acc), id, updateToken]
+    [id, updateToken]
   );
-
   if (result.rowCount === 0) {
     throw new AppError(404, 'Incident inexistent', 'Incident inexistent sau token invalid');
   }
-
   res.status(204).send();
 }));
 
@@ -80,7 +109,7 @@ router.get('/track/:token', asyncHandler(async (req, res) => {
   }
   const result = await queryAsDispatcher(
     { city: '', role: 'super_admin' },
-    `SELECT latitude, longitude, location_accuracy_m, location_updated_at,
+    `SELECT latitude, longitude, location_accuracy_m, location_updated_at, sharing_stopped_at,
             status, situation_type, venue_name, created_at
        FROM incidents WHERE share_token = $1`,
     [token]
