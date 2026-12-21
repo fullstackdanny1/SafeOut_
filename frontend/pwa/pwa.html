@@ -25,6 +25,12 @@
 html,body{height:100%;background:var(--bg);font-family:'DM Sans',sans-serif;color:var(--text);overflow:hidden}
 body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 80% 60% at 50% 100%,rgba(125,37,69,0.06) 0%,transparent 70%);pointer-events:none;z-index:0}
 .shell{position:relative;z-index:1;width:min(100vw,390px);height:min(100vh,820px);margin:auto;background:var(--bg2);border-radius:clamp(0px,4vw,40px);border:1.5px solid rgba(255,255,255,0.07);overflow:hidden;display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(0,0,0,0.5),0 40px 80px rgba(0,0,0,0.5)}
+.share-bar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--teal-dim);border-bottom:1px solid var(--teal-border);flex-shrink:0}
+.share-bar[hidden]{display:none}
+.share-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);flex-shrink:0;animation:sharePulse 1.8s ease infinite}
+@keyframes sharePulse{0%,100%{opacity:1}50%{opacity:.35}}
+.share-txt{flex:1;font-size:13px;color:var(--text)}
+.share-stop{background:none;border:1px solid var(--teal-border);border-radius:8px;padding:6px 12px;color:var(--teal);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .screen{display:none;flex-direction:column;flex:1;overflow:hidden;position:relative}
 .screen.active{display:flex}
 
@@ -207,6 +213,13 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 </head>
 <body>
 <div class="shell">
+
+  <!-- Shown on every screen while the location is being shared -->
+  <div class="share-bar" id="shareBar" role="status" hidden>
+    <span class="share-dot"></span>
+    <span class="share-txt" data-i18n="share_active">Sharing your live location</span>
+    <button class="share-stop" onclick="stopSharing()" data-i18n="share_stop">Stop</button>
+  </div>
 
   <!-- ============ HOME ============ -->
   <div class="screen active" id="screen-main">
