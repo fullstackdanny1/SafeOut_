@@ -73,6 +73,11 @@ const I18N = {
     contact_err_number: "Check the number. Use the international format, e.g. +40 7xx xxx xxx.",
     contact_err_limit: "You've reached the alert limit for now. Send the link yourself:",
     contact_fallback: "Automatic sending isn't available right now. Send the link yourself:",
+    share_active: "Sharing your live location",
+    share_stop: "Stop",
+    share_stop_confirm: "Stop sharing your location? Your contacts will see that you stopped.",
+    share_resumed_title: "You're still sharing your location",
+    share_resumed_sub: "SafeOut picked up where it left off and your contacts see your location again. Tap Stop at the top to end it.",
     contacts_open: "Pick from contacts",
     contacts_unsupported: "Your device can't pick contacts from the browser. On Android Chrome this works; on iOS it isn't available yet.",
     sms_body: "I need you to call me NOW. I'm somewhere I don't feel safe."
@@ -138,6 +143,11 @@ const I18N = {
     contact_err_number: "Verifică numărul. Folosește formatul internațional, ex. +40 7xx xxx xxx.",
     contact_err_limit: "Ai atins limita de alerte deocamdată. Trimite tu linkul:",
     contact_fallback: "Trimiterea automată nu e disponibilă acum. Trimite tu linkul:",
+    share_active: "Îți partajezi locația live",
+    share_stop: "Oprește",
+    share_stop_confirm: "Oprești partajarea locației? Persoanele tale vor vedea că ai oprit-o.",
+    share_resumed_title: "Încă îți partajezi locația",
+    share_resumed_sub: "SafeOut a reluat partajarea și persoanele tale îți văd din nou locația. Apasă „Oprește” sus ca s-o închei.",
     contacts_open: "Alege din agendă",
     contacts_unsupported: "Dispozitivul tău nu poate selecta contacte din browser. Pe Android Chrome funcționează; pe iOS nu este încă disponibil.",
     sms_body: "Am nevoie să mă suni ACUM. Sunt într-un loc unde nu mă simt în siguranță."
@@ -203,6 +213,11 @@ const I18N = {
     contact_err_number: "Prüfe die Nummer. Nutze das internationale Format, z. B. +40 7xx xxx xxx.",
     contact_err_limit: "Das Alarm-Limit ist vorerst erreicht. Schick den Link selbst:",
     contact_fallback: "Automatisches Senden ist gerade nicht möglich. Schick den Link selbst:",
+    share_active: "Du teilst deinen Live-Standort",
+    share_stop: "Stoppen",
+    share_stop_confirm: "Standortfreigabe beenden? Deine Kontakte sehen, dass du sie beendet hast.",
+    share_resumed_title: "Du teilst deinen Standort weiterhin",
+    share_resumed_sub: "SafeOut hat die Freigabe fortgesetzt, deine Kontakte sehen deinen Standort wieder. Tippe oben auf „Stoppen“, um sie zu beenden.",
     contacts_open: "Aus Kontakten wählen",
     contacts_unsupported: "Dein Gerät kann keine Kontakte aus dem Browser wählen. Auf Android Chrome funktioniert es; auf iOS noch nicht.",
     sms_body: "Bitte ruf mich JETZT an. Ich bin an einem Ort, an dem ich mich nicht sicher fühle."
@@ -460,7 +475,7 @@ async function confirmAct() {
 
   // Live location: keep sending the victim's position to dispatch while the page stays open.
   if (live && res && res.id && res.update_token) {
-    startLiveTracking(res.id, res.update_token, res.city, accuracyOf(res));
+    startLiveTracking(res.id, res.update_token, res.city, accuracyOf(res), res.share_token);
   }
 
   // Upload each file as soon as it is captured (photos take ~1 s, audio 5 s).
@@ -492,7 +507,10 @@ function sendFix(pos, { keepalive = false } = {}) {
     location_accuracy_m: pos.coords.accuracy,
     update_token: liveToken,
     city: liveCity
-  }, { keepalive }).catch(() => {});
+  }, { keepalive }).catch((e) => {
+    // Stopped from another tab or device: stop here too.
+    if (e && e.status === 409) endShare();
+  });
 }
 
 // Page hidden (screen locked, app switched) or closing: send the latest position one last
@@ -519,10 +537,13 @@ function shouldSend(pos) {
 const accuracyOf = (inc) => (inc && inc.latitude != null && inc.location_accuracy_m != null ? Number(inc.location_accuracy_m) : undefined);
 
 // initialAccuracy: accuracy of the fix the incident was created with, if any.
-function startLiveTracking(incidentId, token, city, initialAccuracy) {
+// shareToken: the contact's link token, remembered so a reloaded page can resume the share.
+function startLiveTracking(incidentId, token, city, initialAccuracy, shareToken = null) {
   stopLiveTracking();
   if (!navigator.geolocation) return;
   liveIncidentId = incidentId; liveToken = token; liveCity = city;
+  saveShare({ id: incidentId, update_token: token, city, share_token: shareToken });
+  showShareBar(true);
   const hasFix = Number.isFinite(initialAccuracy);
   liveLastSent = hasFix ? Date.now() : 0;
   liveLastAccuracy = hasFix ? initialAccuracy : Infinity;
@@ -543,6 +564,52 @@ function startLiveTracking(incidentId, token, city, initialAccuracy) {
       { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
     );
   }, HEARTBEAT_MS / 2);   // check twice per period, so a slow fix can't stretch the gap much
+}
+
+// ---- 6c. Remembering the share across reloads ----
+// Phones often discard a background tab (e.g. while WhatsApp is open) and reload it later,
+// which used to lose the share. The active share is kept in localStorage and resumed when
+// SafeOut opens again, until the person taps Stop.
+const SHARE_KEY = 'safeout_share';
+function saveShare(share) { try { localStorage.setItem(SHARE_KEY, JSON.stringify(share)); } catch (e) { /* private mode */ } }
+function clearShare() { try { localStorage.removeItem(SHARE_KEY); } catch (e) { /* ignore */ } }
+function loadShare() {
+  try {
+    const s = JSON.parse(localStorage.getItem(SHARE_KEY) || 'null');
+    return s && Number.isInteger(s.id) && typeof s.update_token === 'string' && typeof s.city === 'string' ? s : null;
+  } catch (e) { return null; }
+}
+function showShareBar(show) {
+  const bar = document.getElementById('shareBar');
+  if (bar) bar.hidden = !show;
+}
+
+function resumeShare() {
+  const share = loadShare();
+  if (!share) return;
+  if (share.share_token) contactIncident = { id: share.id, update_token: share.update_token, share_token: share.share_token, city: share.city };
+  startLiveTracking(share.id, share.update_token, share.city, undefined, share.share_token || null);
+  const d = I18N[CUR_LANG];
+  setSuccess(d.share_resumed_title, d.share_resumed_sub);
+  showScreen('screen-success');
+}
+
+// Ends the share on this device; the contact's map keeps the last location, marked stopped.
+function endShare() {
+  stopLiveTracking();
+  clearShare();
+  contactIncident = null;
+  showShareBar(false);
+}
+
+async function stopSharing() {
+  const share = loadShare();
+  if (!window.confirm(I18N[CUR_LANG].share_stop_confirm)) return;
+  endShare();
+  if (share) {
+    api.stopSharing(share.id, { update_token: share.update_token, city: share.city }, { keepalive: true }).catch(() => {});
+  }
+  goHome();
 }
 
 function stopLiveTracking() {
@@ -619,7 +686,8 @@ async function ensureContactIncident() {
     else return { failed: true, loc };
   }
   if (liveIncidentId !== contactIncident.id) {
-    startLiveTracking(contactIncident.id, contactIncident.update_token, contactIncident.city, accuracyOf(contactIncident));
+    startLiveTracking(contactIncident.id, contactIncident.update_token, contactIncident.city,
+      accuracyOf(contactIncident), contactIncident.share_token);
   }
   return contactIncident;
 }
@@ -842,6 +910,7 @@ window.closeSheet = closeSheet;
 window.pickContact = pickContact;
 window.sendToContact = sendToContact;
 window.alertContact = alertContact;
+window.stopSharing = stopSharing;
 window.showEscort = showEscort;
 window.openDirections = openDirections;
 window.mapsSearch = mapsSearch;
@@ -850,6 +919,7 @@ window.mapsSearch = mapsSearch;
 document.addEventListener('DOMContentLoaded', () => {
   initLang();
   fetchQRInfo();
+  resumeShare();
 
   // When the victim returns to SafeOut (after opening WhatsApp/the dialer), push a
   // fresh position immediately so the contact's live link resumes updating.

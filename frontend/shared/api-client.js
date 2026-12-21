@@ -97,6 +97,8 @@ export const api = {
     request('POST', `${ROUTES.incidents}/${id(incidentId)}/notify-contact`, {
       body, auth: false, headers: { 'X-Update-Token': updateToken },
     }),
+  stopSharing: (incidentId, body, o = {}) =>
+    request('POST', `${ROUTES.incidents}/${id(incidentId)}/stop-sharing`, { body, auth: false, keepalive: o.keepalive }),
   trackIncident: (token) => request('GET', `${ROUTES.incidents}/track/${id(token)}`, { auth: false }),
   getQr: (code) => request('GET', `${ROUTES.qr}/${id(code)}`, { auth: false }),
 

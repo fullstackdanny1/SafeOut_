@@ -134,6 +134,13 @@ Ce face pagina web după modificările din ramura curentă.
   - apoi urmărirea se oprește (limita browserului);
   - la redeschiderea paginii, urmărirea reia automat.
 - Nu mai există oprirea automată după 30 de minute: urmărirea durează cât pagina e deschisă.
+- **Partajarea supraviețuiește reîncărcării paginii.** Telefoanele închid adesea în fundal tabul SafeOut
+  (de exemplu, cât timp e deschis WhatsApp) și îl reîncarcă la revenire. Partajarea activă e ținută
+  minte pe telefon. La redeschiderea SafeOut, chiar și după închiderea browserului, apare „Încă îți
+  partajezi locația” și urmărirea reia imediat.
+- **Bara „Îți partajezi locația live” cu butonul „Oprește”** e vizibilă pe orice ecran cât timp
+  partajarea e activă. Oprirea cere confirmare, iar persoana de încredere vede „Partajare oprită”
+  împreună cu ultima locație. Serverul refuză apoi orice actualizare pentru acel incident.
 - **Persoana de încredere vede:**
   - **„Locație live, actualizat chiar acum”** cât timp vin actualizări;
   - după 90 de secunde fără actualizări: **„Ultima locație cunoscută, la 14:32 (acum 12 min)”**, cu
@@ -283,7 +290,7 @@ Scop: **urmărirea continuă**, cu ecranul blocat, zile la rând, lucrul pe care
 |---|---|---|---|
 | **1. Mesaj automat WhatsApp și SMS, fără tab nou** | Da, de pe server (după configurarea Twilio). Fără Twilio: WhatsApp / SMS deschise pe telefon, fără a închide SafeOut | Da, către toate persoanele salvate, cu o atingere | Da |
 | **2. Urmărire și cu tabul / browserul închis** | Nu (limita browserului). Se trimite ultima locație la închidere | Nu (aceeași limită). Ultima locație și redeschiderea rapidă | **Da** |
-| **3. Pornire / oprire, fără expirare, ultima locație** | Ultima locație cunoscută: da. Fără limita de 30 min. Pornire / oprire: nu încă | Pornire / oprire și link fără expirare: da (actualizări doar cu pagina deschisă). Salvare offline cât pagina e deschisă | **Da, complet**, inclusiv zile fără acces la telefon și poziții salvate offline |
+| **3. Pornire / oprire, fără expirare, ultima locație** | Ultima locație cunoscută: da. Fără limita de 30 min. Oprire de către utilizator: da. Partajarea se reia după reîncărcare sau redeschidere | Pornire / oprire și link fără expirare: da (actualizări doar cu pagina deschisă). Salvare offline cât pagina e deschisă | **Da, complet**, inclusiv zile fără acces la telefon și poziții salvate offline |
 | **4. Listă de persoane de încredere și retragerea accesului** | Nu (numărul se scrie la fiecare alertă) | Da: listă salvată, link separat pentru fiecare persoană, retragere care invalidează linkul | Da, cu contactele din agendă pe ambele sisteme |
 
 ---
