@@ -28,8 +28,9 @@ router.post('/', asyncHandler(async (req, res) => {
     `INSERT INTO incidents (
        situation_type, city, qr_code_id, venue_name, placement,
        latitude, longitude, location_accuracy_m, location_method,
-       live_tracking, victim_message
-     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+       live_tracking, victim_message, location_updated_at
+     ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,
+               CASE WHEN $6::numeric IS NOT NULL THEN now() END)
      RETURNING *`,
     [situationType, city, optionalId(b.qr_code_id, 'qr_code_id'),
      optionalString(b.venue_name, 'venue_name'), optionalString(b.placement, 'placement'),
