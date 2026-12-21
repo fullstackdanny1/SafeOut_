@@ -25,6 +25,8 @@ body{display:flex;flex-direction:column;height:100vh}
 .bar-sub{font-size:11px;color:var(--text2);margin-top:1px}
 #map{flex:1;width:100%;background:var(--bg3)}
 .foot{padding:10px 18px;font-size:10px;color:var(--text3);text-align:center;border-top:1px solid rgba(255,255,255,.05);flex-shrink:0}
+.maps-link{flex-shrink:0;background:var(--teal);color:#04231a;text-decoration:none;font-size:12px;font-weight:600;border-radius:9px;padding:8px 11px}
+.maps-link[hidden]{display:none}
 .center-msg{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:30px;color:var(--text2);font-size:14px;line-height:1.6}
 </style>
 </head>
@@ -35,6 +37,7 @@ body{display:flex;flex-direction:column;height:100vh}
     <div class="bar-title" id="title">SafeOut</div>
     <div class="bar-sub" id="sub">Connecting…</div>
   </div>
+  <a class="maps-link" id="mapsLink" target="_blank" rel="noopener" hidden>Maps</a>
 </div>
 <div id="map"></div>
 <div class="foot" id="foot">SafeOut · live location shared with you</div>
@@ -42,18 +45,27 @@ body{display:flex;flex-direction:column;height:100vh}
 (function () {
   var LANG = (navigator.language || 'en').toLowerCase();
   var L10N = {
-    en: { title: "Live location", connecting: "Connecting…", updated: "updated", ago: "ago", justnow: "just now",
-      waiting: "Waiting for location… the person must keep the SafeOut page open.",
+    en: { title: "Live location", lastTitle: "Last known location", connecting: "Connecting…", updated: "updated",
+      ago: function (x) { return x + " ago"; }, justnow: "just now", at: "at",
+      waiting: "No location received yet. It appears as soon as the person opens SafeOut with location on.",
       nolink: "Invalid or expired link.", resolved: "This alert was marked resolved.",
-      stale: "No recent update — the page may have been closed.", foot: "SafeOut · live location shared with you" },
-    ro: { title: "Locație live", connecting: "Se conectează…", updated: "actualizat", ago: "în urmă", justnow: "chiar acum",
-      waiting: "Se așteaptă locația… persoana trebuie să țină pagina SafeOut deschisă.",
+      stale: "SafeOut was closed or the phone is locked. This is where they were last.",
+      offline: "Can't reach SafeOut. Showing the last location received.", maps: "Open in Maps",
+      nomap: "The map could not load. Use \"Open in Maps\" for the location.", foot: "SafeOut · live location shared with you" },
+    ro: { title: "Locație live", lastTitle: "Ultima locație cunoscută", connecting: "Se conectează…", updated: "actualizat",
+      ago: function (x) { return "acum " + x; }, justnow: "chiar acum", at: "la",
+      waiting: "Nicio locație primită încă. Apare imediat ce persoana deschide SafeOut cu locația activată.",
       nolink: "Link invalid sau expirat.", resolved: "Această alertă a fost marcată rezolvată.",
-      stale: "Fără actualizări recente — pagina poate fi închisă.", foot: "SafeOut · locație live partajată cu tine" },
-    de: { title: "Live-Standort", connecting: "Verbindung…", updated: "aktualisiert", ago: "", justnow: "gerade eben",
-      waiting: "Warte auf Standort… die Person muss die SafeOut-Seite offen halten.",
+      stale: "SafeOut a fost închis sau telefonul e blocat. Aici a fost persoana ultima dată.",
+      offline: "SafeOut nu poate fi contactat. Se afișează ultima locație primită.", maps: "Deschide în Maps",
+      nomap: "Harta nu s-a putut încărca. Folosește „Deschide în Maps” pentru locație.", foot: "SafeOut · locație live partajată cu tine" },
+    de: { title: "Live-Standort", lastTitle: "Letzter bekannter Standort", connecting: "Verbindung…", updated: "aktualisiert",
+      ago: function (x) { return "vor " + x; }, justnow: "gerade eben", at: "um",
+      waiting: "Noch kein Standort empfangen. Er erscheint, sobald die Person SafeOut mit aktivem Standort öffnet.",
       nolink: "Ungültiger oder abgelaufener Link.", resolved: "Dieser Alarm wurde als gelöst markiert.",
-      stale: "Keine aktuelle Aktualisierung — die Seite wurde evtl. geschlossen.", foot: "SafeOut · geteilter Live-Standort" }
+      stale: "SafeOut wurde geschlossen oder das Handy ist gesperrt. Hier war die Person zuletzt.",
+      offline: "SafeOut ist nicht erreichbar. Angezeigt wird der zuletzt empfangene Standort.", maps: "In Maps öffnen",
+      nomap: "Die Karte konnte nicht geladen werden. Nutze „In Maps öffnen“ für den Standort.", foot: "SafeOut · geteilter Live-Standort" }
   };
   var T = LANG.indexOf('ro') === 0 ? L10N.ro : LANG.indexOf('de') === 0 ? L10N.de : L10N.en;
 
@@ -72,21 +84,54 @@ body{display:flex;flex-direction:column;height:100vh}
       document.body.insertBefore(d, document.getElementById('foot'));
     }
   }
-  function ago(iso) {
-    if (!iso) return '';
-    var s = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+  // Updates arrive at least every 30 s while the person's page is open; older means it was
+  // hidden or closed, and the map shows the last known location.
+  var STALE_MS = 90000;
+  var lastSeen = null;   // time of the last location received
+
+  function ago(t) {
+    var s = Math.floor((Date.now() - t) / 1000);
     if (s < 45) return T.justnow;
-    if (s < 3600) return Math.round(s / 60) + ' min ' + T.ago;
-    return Math.floor(s / 3600) + 'h ' + T.ago;
+    if (s < 3600) return T.ago(Math.round(s / 60) + ' min');
+    if (s < 86400) return T.ago(Math.floor(s / 3600) + ' h ' + (Math.floor(s / 60) % 60) + ' min');
+    return T.ago(Math.floor(s / 86400) + ' d');
+  }
+  function clock(t) {
+    var d = new Date(t), today = new Date().toDateString() === d.toDateString();
+    var opts = today ? { hour: '2-digit', minute: '2-digit' } : { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' };
+    return d.toLocaleString(LANG, opts);
+  }
+  function render(status) {
+    if (lastSeen == null) return;
+    var stale = Date.now() - lastSeen > STALE_MS;
+    var $title = document.getElementById('title');
+    $title.textContent = stale ? T.lastTitle : T.title;
+    if (status === 'resolved') { $sub.textContent = T.resolved; $dot.className = 'dot resolved'; }
+    else if (stale) { $sub.textContent = T.at + ' ' + clock(lastSeen) + ' (' + ago(lastSeen) + ') · ' + T.stale; $dot.className = 'dot stale'; }
+    else { $sub.textContent = T.updated + ' ' + ago(lastSeen); $dot.className = 'dot'; }
+    if (marker) {
+      var color = stale ? '#8a8a99' : '#4ecfaa';
+      marker.setStyle({ color: color, fillColor: color });
+      if (acc) acc.setStyle({ color: color });
+    }
   }
   function ensureMap(lat, lng) {
-    if (typeof L === 'undefined') { showMessage('Map could not load.'); return; }
+    if (typeof L === 'undefined') { showMessage(T.nomap); return; }
     if (!map) {
       map = L.map('map', { zoomControl: true, attributionControl: false }).setView([lat, lng], 16);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
     }
   }
+  // Always offer the position as a link too: it works even if the map can't load, and the
+  // phone opens its maps app with directions.
+  function setMapsLink(lat, lng) {
+    var a = document.getElementById('mapsLink');
+    a.textContent = T.maps;
+    a.href = 'https://www.google.com/maps/search/?api=1&query=' + lat + ',' + lng;
+    a.hidden = false;
+  }
   function draw(lat, lng, accuracy) {
+    setMapsLink(lat, lng);
     ensureMap(lat, lng);
     if (!map) return;
     if (!marker) {
@@ -106,18 +151,17 @@ body{display:flex;flex-direction:column;height:100vh}
       var r = await fetch('/incidents/track/' + encodeURIComponent(token), { cache: 'no-cache' });
       if (!r.ok) { $sub.textContent = T.nolink; $dot.className = 'dot stale'; if (r.status === 404) showMessage(T.nolink); return; }
       var d = await r.json();
-      if (d.status === 'resolved') { $sub.textContent = T.resolved; $dot.className = 'dot resolved'; }
       if (d.latitude == null || d.longitude == null) {
-        $sub.textContent = T.waiting; $dot.className = 'dot';
+        $sub.textContent = d.status === 'resolved' ? T.resolved : T.waiting;
+        $dot.className = d.status === 'resolved' ? 'dot resolved' : 'dot stale';
         return;
       }
       draw(Number(d.latitude), Number(d.longitude), d.location_accuracy_m ? Number(d.location_accuracy_m) : null);
-      var updatedAgo = ago(d.location_updated_at || d.created_at);
-      var stale = d.location_updated_at && (Date.now() - new Date(d.location_updated_at).getTime() > 60000);
-      $sub.textContent = T.updated + ' ' + updatedAgo + (stale ? ' · ' + T.stale : '');
-      $dot.className = 'dot' + (d.status === 'resolved' ? ' resolved' : stale ? ' stale' : '');
+      lastSeen = new Date(d.location_updated_at || d.created_at).getTime();
+      render(d.status);
     } catch (e) {
-      $sub.textContent = T.stale; $dot.className = 'dot stale';
+      // Network problem on the contact's side: keep the last location on screen.
+      $sub.textContent = T.offline; $dot.className = 'dot stale';
     }
   }
 

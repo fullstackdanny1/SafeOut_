@@ -34,3 +34,24 @@ test('a coarse live fix is not labelled gps', async () => {
 test('a live update needs the incident update_token', async () => {
   assert.equal((await update({ update_token: incident.share_token })).status, 404);
 });
+
+test('the location time is set when an incident is created with a location', async () => {
+  const withFix = (await request(app).post('/incidents').send({
+    situation_type: 'contact', city: 'Oradea', latitude: 47.07, longitude: 21.92, location_accuracy_m: 10,
+  })).body;
+  const tracked = (await request(app).get(`/incidents/track/${withFix.share_token}`)).body;
+  assert.ok(tracked.location_updated_at, 'the contact can tell how old the first location is');
+  assert.ok(Math.abs(Date.now() - new Date(tracked.location_updated_at).getTime()) < 60000);
+
+  const withoutFix = (await request(app).get(`/incidents/track/${incident.share_token}`)).body;
+  assert.equal(withoutFix.location_updated_at, null, 'no location, no location time');
+});
+
+test('the tracking link shows the last stored location and when it was taken', async () => {
+  assert.equal((await update({ location_accuracy_m: 8 })).status, 204);
+  const tracked = (await request(app).get(`/incidents/track/${incident.share_token}`)).body;
+  assert.deepEqual(Object.keys(tracked).sort(), ['created_at', 'latitude', 'location_accuracy_m',
+    'location_updated_at', 'longitude', 'situation_type', 'status', 'venue_name'], 'only location fields');
+  assert.equal(Number(tracked.latitude), 47.07);
+  assert.ok(tracked.location_updated_at);
+});

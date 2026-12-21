@@ -7,6 +7,7 @@ City dispatchers handle the incidents, and super admins manage venues, QR codes 
 - Product spec: [`spec.md`](spec.md)
 - Contributor and agent guidelines: [`AGENTS.md`](AGENTS.md)
 - Current fix plan: [`docs/critical-fixes-spec.md`](docs/critical-fixes-spec.md)
+- Product versions and roadmap (Romanian): [`docs/versiuni-produs.md`](docs/versiuni-produs.md)
 
 ## Running locally
 
