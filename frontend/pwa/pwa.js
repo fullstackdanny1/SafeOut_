@@ -38,7 +38,7 @@ const I18N = {
     success_sub: "Stay where you are if it's safe.",
     success_back: "Back",
     contact_sent_title: "Sharing your location",
-    contact_sent_sub: "Keep this SafeOut page open so your live location keeps updating for them.",
+    contact_sent_sub: "Keep this SafeOut page open so your live location keeps updating for them. If you close it, they still see your last location.",
     // help
     help_h: "Help &amp; info",
     help_sub: "What SafeOut does",
@@ -69,7 +69,7 @@ const I18N = {
     contact_name_ph: "Your name (optional)",
     contact_sending: "Sending…",
     contact_alerted_title: "Alert sent",
-    contact_alerted_sub: "We sent {n} a link to your live location. Keep this SafeOut page open so it keeps updating.",
+    contact_alerted_sub: "We sent {n} a link to your live location. Keep this SafeOut page open so it keeps updating. If you close it, they still see your last location.",
     contact_err_number: "Check the number. Use the international format, e.g. +40 7xx xxx xxx.",
     contact_err_limit: "You've reached the alert limit for now. Send the link yourself:",
     contact_fallback: "Automatic sending isn't available right now. Send the link yourself:",
@@ -106,7 +106,7 @@ const I18N = {
     success_sub: "Rămâi pe loc dacă e sigur.",
     success_back: "Înapoi",
     contact_sent_title: "Îți partajezi locația",
-    contact_sent_sub: "Ține această pagină SafeOut deschisă ca locația ta live să se actualizeze pentru ei.",
+    contact_sent_sub: "Ține această pagină SafeOut deschisă ca locația ta live să se actualizeze pentru ei. Dacă o închizi, văd ultima ta locație.",
     help_h: "Ajutor &amp; info",
     help_sub: "Ce face SafeOut",
     help_who_label: "Cine suntem",
@@ -134,7 +134,7 @@ const I18N = {
     contact_name_ph: "Numele tău (opțional)",
     contact_sending: "Se trimite…",
     contact_alerted_title: "Alertă trimisă",
-    contact_alerted_sub: "Am trimis către {n} un link cu locația ta live. Ține această pagină SafeOut deschisă ca să se actualizeze.",
+    contact_alerted_sub: "Am trimis către {n} un link cu locația ta live. Ține această pagină SafeOut deschisă ca să se actualizeze. Dacă o închizi, văd ultima ta locație.",
     contact_err_number: "Verifică numărul. Folosește formatul internațional, ex. +40 7xx xxx xxx.",
     contact_err_limit: "Ai atins limita de alerte deocamdată. Trimite tu linkul:",
     contact_fallback: "Trimiterea automată nu e disponibilă acum. Trimite tu linkul:",
@@ -171,7 +171,7 @@ const I18N = {
     success_sub: "Bleib, wo du bist, wenn es sicher ist.",
     success_back: "Zurück",
     contact_sent_title: "Standort wird geteilt",
-    contact_sent_sub: "Lass diese SafeOut-Seite offen, damit dein Live-Standort für sie aktuell bleibt.",
+    contact_sent_sub: "Lass diese SafeOut-Seite offen, damit dein Live-Standort für sie aktuell bleibt. Wenn du sie schließt, sehen sie deinen letzten Standort.",
     help_h: "Hilfe &amp; Info",
     help_sub: "Was SafeOut macht",
     help_who_label: "Wer wir sind",
@@ -199,7 +199,7 @@ const I18N = {
     contact_name_ph: "Dein Name (optional)",
     contact_sending: "Wird gesendet…",
     contact_alerted_title: "Alarm gesendet",
-    contact_alerted_sub: "Wir haben {n} einen Link zu deinem Live-Standort geschickt. Lass diese SafeOut-Seite offen, damit er aktuell bleibt.",
+    contact_alerted_sub: "Wir haben {n} einen Link zu deinem Live-Standort geschickt. Lass diese SafeOut-Seite offen, damit er aktuell bleibt. Wenn du sie schließt, sehen sie deinen letzten Standort.",
     contact_err_number: "Prüfe die Nummer. Nutze das internationale Format, z. B. +40 7xx xxx xxx.",
     contact_err_limit: "Das Alarm-Limit ist vorerst erreicht. Schick den Link selbst:",
     contact_fallback: "Automatisches Senden ist gerade nicht möglich. Schick den Link selbst:",
@@ -474,14 +474,17 @@ async function confirmAct() {
 
 // ---- 6b. Live location tracking (112 / 119) ----
 // Sends the victim's position to the server as it changes, so dispatch can follow
-// the moving dot even if the victim can't say where they are. Works only while the
-// page stays open (browser limitation); auto-stops after 30 minutes.
-let liveWatchId = null, liveStopTimer = null, liveLastSent = 0, liveLastAccuracy = Infinity;
-let liveIncidentId = null, liveToken = null, liveCity = null;
+// the moving dot even if the victim can't say where they are. Browsers only allow this
+// while the page is open and visible. When it is hidden or closed, the last position is
+// sent one final time, and the contact's map shows it as the last known location.
+const HEARTBEAT_MS = 30000;   // fresh fix even when standing still, so the map isn't "stale"
+let liveWatchId = null, liveHeartbeat = null, liveLastSent = 0, liveLastAccuracy = Infinity;
+let liveIncidentId = null, liveToken = null, liveCity = null, liveLatestPos = null, liveSentPos = null;
 
-function sendFix(pos) {
+function sendFix(pos, { keepalive = false } = {}) {
   if (liveIncidentId == null || !liveToken) return;
   liveLastSent = Date.now();
+  liveSentPos = pos;
   liveLastAccuracy = pos.coords.accuracy;
   api.updateLocation(liveIncidentId, {
     latitude: pos.coords.latitude,
@@ -489,7 +492,16 @@ function sendFix(pos) {
     location_accuracy_m: pos.coords.accuracy,
     update_token: liveToken,
     city: liveCity
-  }).catch(() => {});
+  }, { keepalive }).catch(() => {});
+}
+
+// Page hidden (screen locked, app switched) or closing: send the latest position one last
+// time. keepalive lets the request finish after the page is gone.
+function sendLastKnown() {
+  if (!liveLatestPos || liveWatchId === null) return;
+  // Hiding and closing often come together: don't send the same position twice.
+  if (liveLatestPos === liveSentPos && Date.now() - liveLastSent < 2000) return;
+  sendFix(liveLatestPos, { keepalive: true });
 }
 
 // Send at most one update every 8 s, except when accuracy improves a lot (e.g. GPS locks on
@@ -515,17 +527,28 @@ function startLiveTracking(incidentId, token, city, initialAccuracy) {
   liveLastSent = hasFix ? Date.now() : 0;
   liveLastAccuracy = hasFix ? initialAccuracy : Infinity;
   liveWatchId = navigator.geolocation.watchPosition(
-    pos => { if (shouldSend(pos)) sendFix(pos); },
+    pos => { liveLatestPos = pos; if (shouldSend(pos)) sendFix(pos); },
     () => {},
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
   );
-  liveStopTimer = setTimeout(stopLiveTracking, 30 * 60 * 1000);
+  // The phone only reports a new position when it moves; ask for one regularly so the
+  // contact can tell "standing still" from "page closed".
+  liveHeartbeat = setInterval(() => {
+    if (document.visibilityState !== 'visible' || Date.now() - liveLastSent < HEARTBEAT_MS - 1000) return;
+    // A phone that hasn't moved may not produce a new fix; then resend the latest one. It is
+    // still where the phone is, and the update tells the contact the page is still open.
+    navigator.geolocation.getCurrentPosition(
+      pos => { liveLatestPos = pos; sendFix(pos); },
+      () => { if (liveLatestPos) sendFix(liveLatestPos); },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+  }, HEARTBEAT_MS / 2);   // check twice per period, so a slow fix can't stretch the gap much
 }
 
 function stopLiveTracking() {
   if (liveWatchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(liveWatchId);
-  liveWatchId = null; liveIncidentId = null; liveToken = null; liveCity = null;
-  if (liveStopTimer) { clearTimeout(liveStopTimer); liveStopTimer = null; }
+  liveWatchId = null; liveIncidentId = null; liveToken = null; liveCity = null; liveLatestPos = null;
+  if (liveHeartbeat) { clearInterval(liveHeartbeat); liveHeartbeat = null; }
 }
 
 // ---- 7. Contact sheet ("Call somebody" / "Anunță pe cineva") ----
@@ -830,11 +853,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // When the victim returns to SafeOut (after opening WhatsApp/the dialer), push a
   // fresh position immediately so the contact's live link resumes updating.
+  window.addEventListener('pagehide', sendLastKnown);
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') { sendLastKnown(); return; }
     if (document.visibilityState === 'visible' && liveWatchId !== null && navigator.geolocation) {
       liveLastSent = 0;
       navigator.geolocation.getCurrentPosition(
-        p => sendFix(p), () => {},
+        p => { liveLatestPos = p; sendFix(p); }, () => {},
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
       );
     }

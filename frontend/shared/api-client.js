@@ -90,7 +90,8 @@ export const api = {
 
   // public (used by the PWA in the next step)
   createIncident: (body, o = {}) => request('POST', ROUTES.incidents, { body, auth: false, keepalive: o.keepalive }),
-  updateLocation: (incidentId, body) => request('PATCH', `${ROUTES.incidents}/${id(incidentId)}/location`, { body, auth: false }),
+  updateLocation: (incidentId, body, o = {}) =>
+    request('PATCH', `${ROUTES.incidents}/${id(incidentId)}/location`, { body, auth: false, keepalive: o.keepalive }),
   // The server texts a trusted contact the live-tracking link (SMS + WhatsApp). 503 = not configured.
   notifyContact: (incidentId, updateToken, body) =>
     request('POST', `${ROUTES.incidents}/${id(incidentId)}/notify-contact`, {
