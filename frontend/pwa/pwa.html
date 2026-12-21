@@ -29,7 +29,16 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .share-bar[hidden]{display:none}
 .share-dot{width:8px;height:8px;border-radius:50%;background:var(--teal);flex-shrink:0;animation:sharePulse 1.8s ease infinite}
 @keyframes sharePulse{0%,100%{opacity:1}50%{opacity:.35}}
-.share-txt{flex:1;font-size:13px;color:var(--text)}
+.share-col{flex:1;display:flex;flex-direction:column;min-width:0}
+.share-txt{font-size:13px;color:var(--text)}
+.share-loc{font-size:11px;color:var(--text2);margin-top:1px}
+.share-loc.err{color:#ff8a80}
+.contact-loc{font-size:12px;color:var(--text2);margin:-2px 0 10px;padding-left:2px}
+.contact-loc:empty{display:none}
+.contact-loc.err{color:#ff8a80}
+.contact-send[hidden],.contact-note[hidden]{display:none}
+.success-action{display:inline-block;background:var(--teal);color:#04231a;text-decoration:none;font-family:'Syne',sans-serif;font-weight:700;font-size:15px;border-radius:12px;padding:14px 28px;margin:-10px 0 18px}
+.success-action[hidden]{display:none}
 .share-stop{background:none;border:1px solid var(--teal-border);border-radius:8px;padding:6px 12px;color:var(--teal);font-family:inherit;font-size:12px;font-weight:600;cursor:pointer}
 .screen{display:none;flex-direction:column;flex:1;overflow:hidden;position:relative}
 .screen.active{display:flex}
@@ -177,8 +186,6 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .contact-pick{width:100%;background:none;border:1px dashed rgba(255,255,255,.14);border-radius:12px;padding:11px;color:var(--teal);font-family:inherit;font-size:13px;cursor:pointer;margin-bottom:12px;-webkit-tap-highlight-color:transparent}
 .contact-send-row{display:flex;gap:10px}
 .contact-send{flex:1;border:none;border-radius:12px;padding:15px;font-family:'Syne',sans-serif;font-size:15px;font-weight:700;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.contact-send.wa{background:#25d366;color:#04231a}
-.contact-send.sms{background:var(--teal);color:#04231a}
 .contact-send.alert{width:100%;background:var(--teal);color:#04231a}
 .contact-send:disabled{opacity:.6;cursor:wait}
 .contact-send:active{opacity:.85}
@@ -217,7 +224,10 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
   <!-- Shown on every screen while the location is being shared -->
   <div class="share-bar" id="shareBar" role="status" hidden>
     <span class="share-dot"></span>
-    <span class="share-txt" data-i18n="share_active">Sharing your live location</span>
+    <span class="share-col">
+      <span class="share-txt" data-i18n="share_active">Sharing your live location</span>
+      <span class="share-loc" id="shareLoc"></span>
+    </span>
     <button class="share-stop" onclick="stopSharing()" data-i18n="share_stop">Stop</button>
   </div>
 
@@ -291,6 +301,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
     <div class="ok-wrap"><svg viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg></div>
     <h2 class="ok-title" data-i18n="success_title">Help is on the way</h2>
     <p class="ok-sub" data-i18n="success_sub">Stay where you are if it's safe.</p>
+    <a id="successAction" class="success-action" hidden></a>
     <button class="back-btn" onclick="goHome()" data-i18n="success_back">Back</button>
   </div>
 
@@ -385,13 +396,11 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
         <input id="contactNumber" class="contact-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+40 7xx xxx xxx">
         <div id="contactPickWrap"></div>
         <input id="contactSender" class="contact-input" type="text" autocomplete="given-name" maxlength="30" placeholder="Your name (optional)">
+        <div id="contactLoc" class="contact-loc" role="status" aria-live="polite"></div>
         <button id="contactAlertBtn" class="contact-send alert" onclick="alertContact()" data-i18n="contact_send">Send alert</button>
+        <button id="contactSmsBtn" class="contact-send alert" onclick="sendViaSms()" data-i18n="contact_send_sms" hidden>Send by SMS</button>
         <div id="contactStatus" class="contact-status" role="status" aria-live="polite"></div>
-        <div id="contactFallback" class="contact-send-row" hidden>
-          <button class="contact-send wa" onclick="sendToContact('whatsapp')">WhatsApp</button>
-          <button class="contact-send sms" onclick="sendToContact('sms')">SMS</button>
-        </div>
-        <div class="contact-note" data-i18n="contact_note">SafeOut texts them a live map link by SMS and WhatsApp. Keep this page open so your location keeps updating.</div>
+        <div id="contactNote" class="contact-note">SafeOut texts them a live map link by SMS and WhatsApp. Keep this page open so your location keeps updating.</div>
       </div>
     </div>
   </div>

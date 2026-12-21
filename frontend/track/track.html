@@ -50,7 +50,7 @@ body{display:flex;flex-direction:column;height:100vh}
       waiting: "No location received yet. It appears as soon as the person opens SafeOut with location on.",
       nolink: "Invalid or expired link.", resolved: "This alert was marked resolved.",
       stale: "SafeOut was closed or the phone is locked. This is where they were last.",
-      offline: "Can't reach SafeOut. Showing the last location received.", maps: "Open in Maps", stoppedTitle: "Sharing stopped",
+      offline: "Can't reach SafeOut. Showing the last location received.", maps: "Open in Maps", approx: "approximate", stoppedTitle: "Sharing stopped",
       stopped: "The person stopped sharing. This is their last location.", stoppedNoLoc: "The person stopped sharing before a location was received.",
       nomap: "The map could not load. Use \"Open in Maps\" for the location.", foot: "SafeOut · live location shared with you" },
     ro: { title: "Locație live", lastTitle: "Ultima locație cunoscută", connecting: "Se conectează…", updated: "actualizat",
@@ -58,7 +58,7 @@ body{display:flex;flex-direction:column;height:100vh}
       waiting: "Nicio locație primită încă. Apare imediat ce persoana deschide SafeOut cu locația activată.",
       nolink: "Link invalid sau expirat.", resolved: "Această alertă a fost marcată rezolvată.",
       stale: "SafeOut a fost închis sau telefonul e blocat. Aici a fost persoana ultima dată.",
-      offline: "SafeOut nu poate fi contactat. Se afișează ultima locație primită.", maps: "Deschide în Maps", stoppedTitle: "Partajare oprită",
+      offline: "SafeOut nu poate fi contactat. Se afișează ultima locație primită.", maps: "Deschide în Maps", approx: "aproximativă", stoppedTitle: "Partajare oprită",
       stopped: "Persoana a oprit partajarea. Aceasta e ultima ei locație.", stoppedNoLoc: "Persoana a oprit partajarea înainte să fie primită vreo locație.",
       nomap: "Harta nu s-a putut încărca. Folosește „Deschide în Maps” pentru locație.", foot: "SafeOut · locație live partajată cu tine" },
     de: { title: "Live-Standort", lastTitle: "Letzter bekannter Standort", connecting: "Verbindung…", updated: "aktualisiert",
@@ -66,7 +66,7 @@ body{display:flex;flex-direction:column;height:100vh}
       waiting: "Noch kein Standort empfangen. Er erscheint, sobald die Person SafeOut mit aktivem Standort öffnet.",
       nolink: "Ungültiger oder abgelaufener Link.", resolved: "Dieser Alarm wurde als gelöst markiert.",
       stale: "SafeOut wurde geschlossen oder das Handy ist gesperrt. Hier war die Person zuletzt.",
-      offline: "SafeOut ist nicht erreichbar. Angezeigt wird der zuletzt empfangene Standort.", maps: "In Maps öffnen", stoppedTitle: "Freigabe beendet",
+      offline: "SafeOut ist nicht erreichbar. Angezeigt wird der zuletzt empfangene Standort.", maps: "In Maps öffnen", approx: "ungefähr", stoppedTitle: "Freigabe beendet",
       stopped: "Die Person hat die Freigabe beendet. Das ist ihr letzter Standort.", stoppedNoLoc: "Die Person hat die Freigabe beendet, bevor ein Standort empfangen wurde.",
       nomap: "Die Karte konnte nicht geladen werden. Nutze „In Maps öffnen“ für den Standort.", foot: "SafeOut · geteilter Live-Standort" }
   };
@@ -91,6 +91,14 @@ body{display:flex;flex-direction:column;height:100vh}
   // hidden or closed, and the map shows the last known location.
   var STALE_MS = 90000;
   var lastSeen = null;   // time of the last location received
+  var lastAcc = null;    // its accuracy in metres
+
+  // "±12 m", or "±2.4 km (approximate)" for rough positions (e.g. from a computer).
+  function accText() {
+    if (lastAcc == null) return '';
+    var t = lastAcc < 1000 ? '±' + Math.round(lastAcc) + ' m' : '±' + (lastAcc / 1000).toFixed(1) + ' km';
+    return ' · ' + (lastAcc > 100 ? t + ' (' + T.approx + ')' : t);
+  }
 
   function ago(t) {
     var s = Math.floor((Date.now() - t) / 1000);
@@ -111,9 +119,9 @@ body{display:flex;flex-direction:column;height:100vh}
     var $title = document.getElementById('title');
     $title.textContent = stopped ? T.stoppedTitle : stale ? T.lastTitle : T.title;
     if (status === 'resolved') { $sub.textContent = T.resolved; $dot.className = 'dot resolved'; }
-    else if (stopped) { $sub.textContent = T.at + ' ' + clock(lastSeen) + ' (' + ago(lastSeen) + ') · ' + T.stopped; $dot.className = 'dot stale'; }
-    else if (stale) { $sub.textContent = T.at + ' ' + clock(lastSeen) + ' (' + ago(lastSeen) + ') · ' + T.stale; $dot.className = 'dot stale'; }
-    else { $sub.textContent = T.updated + ' ' + ago(lastSeen); $dot.className = 'dot'; }
+    else if (stopped) { $sub.textContent = T.at + ' ' + clock(lastSeen) + ' (' + ago(lastSeen) + ')' + accText() + ' · ' + T.stopped; $dot.className = 'dot stale'; }
+    else if (stale) { $sub.textContent = T.at + ' ' + clock(lastSeen) + ' (' + ago(lastSeen) + ')' + accText() + ' · ' + T.stale; $dot.className = 'dot stale'; }
+    else { $sub.textContent = T.updated + ' ' + ago(lastSeen) + accText(); $dot.className = 'dot'; }
     if (marker) {
       var color = stale ? '#8a8a99' : '#4ecfaa';
       marker.setStyle({ color: color, fillColor: color });
@@ -164,6 +172,7 @@ body{display:flex;flex-direction:column;height:100vh}
       }
       draw(Number(d.latitude), Number(d.longitude), d.location_accuracy_m ? Number(d.location_accuracy_m) : null);
       lastSeen = new Date(d.location_updated_at || d.created_at).getTime();
+      lastAcc = d.location_accuracy_m != null ? Number(d.location_accuracy_m) : null;
       render(d.status, d.sharing_stopped_at);
     } catch (e) {
       // Network problem on the contact's side: keep the last location on screen.

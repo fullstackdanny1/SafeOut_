@@ -110,11 +110,20 @@ Ce face pagina web după modificările din ramura curentă.
   - 10 alerte pe oră de pe aceeași conexiune;
   - o limită zilnică totală.
 - În baza de date se păstrează doar numărul mascat (`+40******123`).
-- **Dacă serverul nu poate trimite** (Twilio neconfigurat, furnizor căzut, limită atinsă), apar
-  butoanele vechi WhatsApp / SMS:
-  - Pe telefon, WhatsApp se deschide prin linkul aplicației (`whatsapp://`). Pagina SafeOut rămâne
-    încărcată dedesubt, fără un tab nou.
-  - Pe calculator, WhatsApp Web se deschide într-un tab separat.
+- **Dacă trimiterea automată nu e disponibilă** (furnizor neconfigurat, căzut sau limită atinsă):
+  - **Pe telefon:** butonul devine **„Trimite prin SMS”**. Se deschide aplicația de SMS cu mesajul și
+    linkul gata scrise, iar pagina SafeOut rămâne încărcată dedesubt. Ecranul următor are și un buton
+    **„Deschide SMS”**, pentru cazul în care telefonul nu a deschis singur aplicația.
+  - **Pe calculator:** pagina spune că trimiterea automată nu e configurată și că de pe calculator nu se
+    pot trimite SMS-uri, deci persoana trebuie să deschidă SafeOut pe telefon.
+  - Pagina află dinainte dacă trimiterea automată e disponibilă (`GET /messaging/status`), așa că
+    arată direct butonul potrivit.
+- **Starea locației e mereu vizibilă**, în fereastra de alertă și în bara de partajare:
+  - „Se caută locația…”;
+  - „Locație ±12 m”, cu mențiunea „aproximativă” peste 100 m;
+  - „Locația e blocată” sau „Locația nu e disponibilă”, cu indicația ce trebuie activat.
+- Pe un calculator locația vine din Wi-Fi sau IP și poate fi greșită cu kilometri. Pagina o arată ca
+  aproximativă.
 - **Necesar pentru trimiterea reală:**
   - un cont Twilio și un număr care poate trimite SMS în România;
   - pentru WhatsApp: un expeditor WhatsApp Business verificat și șabloane aprobate de Meta (durează
@@ -123,7 +132,9 @@ Ce face pagina web după modificările din ramura curentă.
 ### 3.5 Urmărirea locației și ultima locație cunoscută
 
 - Locația se cere cu precizie maximă (GPS), mereu proaspătă, nu din cache. Căutarea începe când se
-  deschide fereastra „Anunță pe cineva”, așa că incidentul pornește direct cu o locație.
+  deschide fereastra „Anunță pe cineva”, iar la trimitere se folosește cea mai bună poziție primită până
+  atunci, chiar dacă nu e foarte precisă (în interior, de exemplu 45 m). Incidentul pornește direct cu o
+  locație, iar urmărirea live o îmbunătățește apoi.
 - **Cât pagina e deschisă și vizibilă:**
   - poziția se trimite când persoana se mișcă;
   - cel puțin o dată la 30 de secunde, chiar dacă stă pe loc;
@@ -142,6 +153,7 @@ Ce face pagina web după modificările din ramura curentă.
   partajarea e activă. Oprirea cere confirmare, iar persoana de încredere vede „Partajare oprită”
   împreună cu ultima locație. Serverul refuză apoi orice actualizare pentru acel incident.
 - **Persoana de încredere vede:**
+  - precizia locației lângă oră (de exemplu „±45 m”, sau „±2.5 km (aproximativă)”);
   - **„Locație live, actualizat chiar acum”** cât timp vin actualizări;
   - după 90 de secunde fără actualizări: **„Ultima locație cunoscută, la 14:32 (acum 12 min)”**, cu
     marcajul gri și explicația că SafeOut a fost închis sau telefonul e blocat;

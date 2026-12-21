@@ -99,6 +99,7 @@ export const api = {
     }),
   stopSharing: (incidentId, body, o = {}) =>
     request('POST', `${ROUTES.incidents}/${id(incidentId)}/stop-sharing`, { body, auth: false, keepalive: o.keepalive }),
+  messagingStatus: () => request('GET', '/messaging/status', { auth: false }),
   trackIncident: (token) => request('GET', `${ROUTES.incidents}/track/${id(token)}`, { auth: false }),
   getQr: (code) => request('GET', `${ROUTES.qr}/${id(code)}`, { auth: false }),
 

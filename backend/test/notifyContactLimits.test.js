@@ -61,3 +61,17 @@ test('alert records follow the incident city boundary', async () => {
     "UPDATE contact_messages SET status = 'failed'");
   assert.equal(upd.rowCount, 0, 'dispatchers cannot rewrite the audit');
 });
+
+test('the messaging status tells the page whether automatic sending is on', async () => {
+  const on = await request(app).get('/messaging/status');
+  assert.equal(on.status, 200);
+  assert.deepEqual(on.body, { available: true, channels: ['sms', 'whatsapp'] });
+
+  delete process.env.MESSAGING_PROVIDER;
+  assert.deepEqual((await request(app).get('/messaging/status')).body, { available: false, channels: [] });
+
+  process.env.MESSAGING_PROVIDER = 'log';
+  process.env.PUBLIC_BASE_URL = 'http://not-https.example';
+  assert.deepEqual((await request(app).get('/messaging/status')).body, { available: false, channels: [] },
+    'a configuration the endpoint would refuse is reported as off');
+});
