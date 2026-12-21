@@ -75,11 +75,16 @@ const I18N = {
     contact_fallback: "Automatic sending didn't work. Send it by SMS instead:",
     contact_send_sms: "Send by SMS",
     contact_sms_hint: "Your SMS app opens with the message and live link ready: just press send. Keep SafeOut open so your location keeps updating.",
-    contact_pc_unavailable: "Automatic sending isn't set up, and a computer can't send SMS. Open SafeOut on your phone to alert someone.",
-    contact_failed_pc: "Automatic sending didn't work. Try again in a moment, or open SafeOut on your phone.",
     contact_sms_title: "Send the SMS",
     contact_sms_sub: "Your SMS app should open with the message ready. If it didn't, tap the button. Keep SafeOut open so your location keeps updating.",
     contact_sms_open: "Open SMS",
+    contact_pc_unavailable: "Automatic sending isn't set up, and a computer can't send SMS. Use WhatsApp, or open SafeOut on your phone.",
+    contact_failed_pc: "Automatic sending didn't work. Use WhatsApp, or try again in a moment.",
+    contact_send_wa: "Send on WhatsApp",
+    contact_wa_title: "Send the WhatsApp message",
+    contact_wa_sub: "WhatsApp should open with the message ready. If it didn't, tap the button. Keep SafeOut open so your location keeps updating.",
+    contact_wa_open: "Open WhatsApp",
+    contact_use_phone: "Location sharing works best from a phone. On a computer your location is only approximate, because computers have no GPS.",
     loc_label: "Location",
     loc_searching: "Looking for your location…",
     loc_denied: "Location is blocked: allow it for this site in your browser settings.",
@@ -157,11 +162,16 @@ const I18N = {
     contact_fallback: "Trimiterea automată n-a mers. Trimite prin SMS:",
     contact_send_sms: "Trimite prin SMS",
     contact_sms_hint: "Se deschide aplicația de SMS cu mesajul și linkul live gata scrise: apasă doar trimite. Ține SafeOut deschis ca locația să se actualizeze.",
-    contact_pc_unavailable: "Trimiterea automată nu e configurată, iar de pe calculator nu se pot trimite SMS-uri. Deschide SafeOut pe telefon ca să anunți pe cineva.",
-    contact_failed_pc: "Trimiterea automată n-a mers. Încearcă din nou peste puțin timp sau deschide SafeOut pe telefon.",
     contact_sms_title: "Trimite SMS-ul",
     contact_sms_sub: "Aplicația de SMS ar trebui să se deschidă cu mesajul gata scris. Dacă nu s-a deschis, apasă butonul. Ține SafeOut deschis ca locația să se actualizeze.",
     contact_sms_open: "Deschide SMS",
+    contact_pc_unavailable: "Trimiterea automată nu e configurată, iar de pe calculator nu se pot trimite SMS-uri. Folosește WhatsApp sau deschide SafeOut pe telefon.",
+    contact_failed_pc: "Trimiterea automată n-a mers. Folosește WhatsApp sau încearcă din nou peste puțin timp.",
+    contact_send_wa: "Trimite pe WhatsApp",
+    contact_wa_title: "Trimite mesajul pe WhatsApp",
+    contact_wa_sub: "WhatsApp ar trebui să se deschidă cu mesajul gata scris. Dacă nu s-a deschis, apasă butonul. Ține SafeOut deschis ca locația să se actualizeze.",
+    contact_wa_open: "Deschide WhatsApp",
+    contact_use_phone: "Pentru partajarea locației e recomandat să folosești SafeOut de pe telefon. Pe calculator locația e doar aproximativă, pentru că un calculator nu are GPS.",
     loc_label: "Locație",
     loc_searching: "Se caută locația…",
     loc_denied: "Locația e blocată: permite-o pentru acest site din setările browserului.",
@@ -239,11 +249,16 @@ const I18N = {
     contact_fallback: "Automatisches Senden hat nicht geklappt. Schick es per SMS:",
     contact_send_sms: "Per SMS senden",
     contact_sms_hint: "Deine SMS-App öffnet sich mit fertiger Nachricht und Live-Link: tippe nur auf Senden. Lass SafeOut offen, damit dein Standort aktuell bleibt.",
-    contact_pc_unavailable: "Automatisches Senden ist nicht eingerichtet, und ein Computer kann keine SMS senden. Öffne SafeOut auf deinem Handy, um jemanden zu alarmieren.",
-    contact_failed_pc: "Automatisches Senden hat nicht geklappt. Versuche es gleich noch einmal oder öffne SafeOut auf deinem Handy.",
     contact_sms_title: "SMS senden",
     contact_sms_sub: "Deine SMS-App sollte sich mit fertiger Nachricht öffnen. Falls nicht, tippe auf den Button. Lass SafeOut offen, damit dein Standort aktuell bleibt.",
     contact_sms_open: "SMS öffnen",
+    contact_pc_unavailable: "Automatisches Senden ist nicht eingerichtet, und ein Computer kann keine SMS senden. Nutze WhatsApp oder öffne SafeOut auf deinem Handy.",
+    contact_failed_pc: "Automatisches Senden hat nicht geklappt. Nutze WhatsApp oder versuche es gleich noch einmal.",
+    contact_send_wa: "Per WhatsApp senden",
+    contact_wa_title: "WhatsApp-Nachricht senden",
+    contact_wa_sub: "WhatsApp sollte sich mit fertiger Nachricht öffnen. Falls nicht, tippe auf den Button. Lass SafeOut offen, damit dein Standort aktuell bleibt.",
+    contact_wa_open: "WhatsApp öffnen",
+    contact_use_phone: "Für die Standortfreigabe wird empfohlen, SafeOut auf dem Handy zu nutzen. Auf einem Computer ist der Standort nur ungefähr, weil Computer kein GPS haben.",
     loc_label: "Standort",
     loc_searching: "Standort wird gesucht…",
     loc_denied: "Standort blockiert: erlaube ihn für diese Seite in den Browser-Einstellungen.",
@@ -449,7 +464,7 @@ function showScreen(id) {
 function goHome() { closeSheet(); showScreen('screen-main'); }
 function showHelp() { showScreen('screen-help'); }
 
-// action: optional { href, label } for a link button (e.g. "Open SMS").
+// action: optional { href, label, newTab } for a link button (e.g. "Open SMS").
 function setSuccess(title, sub, action = null) {
   const t = document.querySelector('#screen-success [data-i18n="success_title"]');
   const s = document.querySelector('#screen-success [data-i18n="success_sub"]');
@@ -458,7 +473,10 @@ function setSuccess(title, sub, action = null) {
   if (s) s.textContent = sub;
   if (a) {
     a.hidden = !action;
-    if (action) { a.href = action.href; a.textContent = action.label; } else { a.removeAttribute('href'); }
+    if (action) {
+      a.href = action.href; a.textContent = action.label;
+      if (action.newTab) { a.target = '_blank'; a.rel = 'noopener'; } else { a.removeAttribute('target'); a.removeAttribute('rel'); }
+    } else { a.removeAttribute('href'); }
   }
 }
 
@@ -740,11 +758,13 @@ function setSheetMode(mode) {
   const note = document.getElementById('contactNote');
   if (alertBtn) { alertBtn.hidden = mode !== 'auto'; alertBtn.disabled = false; }
   if (smsBtn) { smsBtn.hidden = mode !== 'sms'; smsBtn.disabled = false; }
+  const waBtn = document.getElementById('contactWaBtn');
+  if (waBtn) { waBtn.hidden = false; waBtn.disabled = false; }   // WhatsApp works everywhere
   if (note) {
     note.hidden = mode === 'unavailable';
     note.textContent = mode === 'sms' ? d.contact_sms_hint : d.contact_note;
   }
-  if (mode === 'unavailable') setContactStatus(d.contact_pc_unavailable, true);
+  if (mode === 'unavailable') setContactStatus(d.contact_pc_unavailable);
 }
 
 function openSheet() {
@@ -761,6 +781,9 @@ function openSheet() {
   const name = document.getElementById('contactSender');
   if (name) name.placeholder = d.contact_name_ph;
   setContactStatus('');
+  // On a computer, recommend the phone: no GPS, so the shared location is only approximate.
+  const pcNote = document.getElementById('contactPcNote');
+  if (pcNote) { pcNote.hidden = IS_MOBILE; pcNote.textContent = d.contact_use_phone; }
 
   // Start looking for a fix now, while the person types the number, so the incident (and
   // the contact's map) has a location from the start.
@@ -772,10 +795,10 @@ function openSheet() {
   }
 
   // Choose the action before the person taps.
-  const alertBtn = document.getElementById('contactAlertBtn');
-  const smsBtn = document.getElementById('contactSmsBtn');
-  if (alertBtn) alertBtn.disabled = true;
-  if (smsBtn) smsBtn.disabled = true;
+  ['contactAlertBtn', 'contactSmsBtn', 'contactWaBtn'].forEach(id => {
+    const b = document.getElementById(id);
+    if (b) b.disabled = true;
+  });
   if (!messagingStatusP) messagingStatusP = api.messagingStatus().catch(() => ({ available: false }));
   messagingStatusP.then(st => setSheetMode(st && st.available ? 'auto' : IS_MOBILE ? 'sms' : 'unavailable'));
 
@@ -873,7 +896,7 @@ async function alertContact() {
       setSheetMode('sms');
       setContactStatus(e && e.status === 429 ? d.contact_err_limit : d.contact_fallback, true);
     } else {
-      setContactStatus(d.contact_failed_pc, true);
+      setContactStatus(d.contact_failed_pc, true);   // the WhatsApp button stays available
     }
   } finally {
     if (btn) btn.disabled = false;
@@ -886,6 +909,53 @@ function smsUrl(number, body) {
   return 'sms:' + num + sep + 'body=' + encodeURIComponent(body);
 }
 
+// Creates the incident (short wait only: the phone may refuse to open another app long after
+// the tap) and returns the message with the live link.
+async function prepareContactMessage() {
+  const d = I18N[CUR_LANG];
+  const inc = await ensureContactIncident({ maxWaitMs: 2000 });
+  let link = '';
+  if (inc && !inc.failed) {
+    link = window.location.origin + '/track?t=' + encodeURIComponent(inc.share_token);
+  } else if (inc && inc.loc && inc.loc.lat && inc.loc.lng) {
+    link = 'https://maps.google.com/?q=' + inc.loc.lat + ',' + inc.loc.lng;   // static link
+  }
+  api.recordContactPing().catch(() => {});
+  return d.contact_msg + (link ? ' ' + link : '') + ' (SafeOut)';
+}
+
+// WhatsApp, on any device and whether or not automatic sending works.
+// Phone: the whatsapp:// app link hands over to the app and leaves this page loaded.
+// Computer: WhatsApp Web opens in a new tab, never in this one (that would stop tracking).
+async function sendViaWhatsApp() {
+  const d = I18N[CUR_LANG];
+  const phone = readContactNumber();
+  if (!phone) return;
+  const btn = document.getElementById('contactWaBtn');
+  if (btn) btn.disabled = true;
+  setContactStatus(d.contact_sending);
+
+  const text = encodeURIComponent(await prepareContactMessage());
+  let wa = phone.replace(/\D/g, '');
+  if (wa.startsWith('00')) wa = wa.slice(2);
+  else if (wa.startsWith('0')) wa = '40' + wa.slice(1);   // Romanian local -> international
+  const url = IS_MOBILE ? 'whatsapp://send?phone=' + wa + '&text=' + text
+                        : 'https://wa.me/' + wa + '?text=' + text;
+
+  // The "Open WhatsApp" button always works, even if the automatic opening below is blocked.
+  setSuccess(d.contact_wa_title, d.contact_wa_sub, { href: url, label: d.contact_wa_open, newTab: !IS_MOBILE });
+  showScreen('screen-success');
+  closeSheet();
+  setContactStatus('');
+  if (btn) btn.disabled = false;
+  if (IS_MOBILE) {
+    window.location.href = url;
+  } else {
+    const win = window.open(url, '_blank');
+    if (win) win.opener = null;
+  }
+}
+
 // Phone without automatic sending: open the SMS app with the message and live link filled in.
 // The SMS app is a separate app, so this page stays loaded underneath.
 async function sendViaSms() {
@@ -896,16 +966,7 @@ async function sendViaSms() {
   if (btn) btn.disabled = true;
   setContactStatus(d.contact_sending);
 
-  // Short wait only: the phone may refuse to open the SMS app long after the tap.
-  const inc = await ensureContactIncident({ maxWaitMs: 2000 });
-  let link = '';
-  if (inc && !inc.failed) {
-    link = window.location.origin + '/track?t=' + encodeURIComponent(inc.share_token);
-  } else if (inc && inc.loc && inc.loc.lat && inc.loc.lng) {
-    link = 'https://maps.google.com/?q=' + inc.loc.lat + ',' + inc.loc.lng;   // static link
-  }
-  api.recordContactPing().catch(() => {});
-  const url = smsUrl(phone, d.contact_msg + (link ? ' ' + link : '') + ' (SafeOut)');
+  const url = smsUrl(phone, await prepareContactMessage());
 
   // The success screen also has an "Open SMS" button: a tap on it always works, even if the
   // phone blocked the automatic opening below.
@@ -1050,6 +1111,7 @@ window.openSheet = openSheet;
 window.closeSheet = closeSheet;
 window.pickContact = pickContact;
 window.sendViaSms = sendViaSms;
+window.sendViaWhatsApp = sendViaWhatsApp;
 window.alertContact = alertContact;
 window.stopSharing = stopSharing;
 window.showEscort = showEscort;
