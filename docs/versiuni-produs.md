@@ -98,8 +98,10 @@ Ce face pagina web după modificările din ramura curentă.
 
 ### 3.4 „Anunță pe cineva”
 
+- Sub titlu, fereastra spune clar cum pleacă linkul: „Trimite-i un link cu locația ta live prin SMS
+  sau WhatsApp.”
 - Persoana scrie numărul (sau îl alege din agendă, doar pe Android), opțional numele ei, și apasă
-  **„Trimite alerta”**.
+  **„Trimite alerta automat”**.
 - **Serverul** trimite persoanei de încredere, prin **SMS și WhatsApp**, un link cu harta live.
   Victima rămâne pe pagina SafeOut.
 - Textul mesajului e fix, pe server, în română, engleză și germană. Clientul nu poate trimite text
@@ -111,23 +113,23 @@ Ce face pagina web după modificările din ramura curentă.
   - o limită zilnică totală.
 - În baza de date se păstrează doar numărul mascat (`+40******123`).
 - **Dacă trimiterea automată nu e disponibilă** (furnizor neconfigurat, căzut sau limită atinsă):
-  - **Pe telefon:** butonul devine **„Trimite prin SMS”**. Se deschide aplicația de SMS cu mesajul și
+  - **Pe telefon:** butonul devine **„Trimite alerta prin SMS”**. Se deschide aplicația de SMS cu mesajul și
     linkul gata scrise, iar pagina SafeOut rămâne încărcată dedesubt. Ecranul următor are și un buton
     **„Deschide SMS”**, pentru cazul în care telefonul nu a deschis singur aplicația.
   - **Pe calculator:** pagina spune că trimiterea automată nu e configurată și că de pe calculator nu se
     pot trimite SMS-uri. Rămâne butonul WhatsApp (mai jos).
   - Pagina află dinainte dacă trimiterea automată e disponibilă (`GET /messaging/status`), așa că
     arată direct butonul potrivit.
-- **Butonul „Trimite pe WhatsApp” e mereu disponibil**, pe telefon și pe calculator, indiferent dacă
+- **Butonul „Trimite alerta pe WhatsApp” e mereu disponibil**, pe telefon și pe calculator, indiferent dacă
   trimiterea automată funcționează:
   - **pe telefon** se deschide aplicația WhatsApp (`whatsapp://send`) cu mesajul și linkul gata scrise,
     iar pagina SafeOut rămâne încărcată dedesubt;
   - **pe calculator** se deschide WhatsApp Web (`wa.me`) într-un tab nou, iar tabul SafeOut rămâne
     deschis și trimite locația în continuare;
   - ecranul următor are un buton **„Deschide WhatsApp”**, pentru cazul în care nu s-a deschis singur.
-- **Recomandarea de a folosi telefonul:** pe calculator, fereastra „Anunță pe cineva” spune că pentru
-  partajarea locației e recomandat să se folosească SafeOut de pe telefon, pentru că un calculator nu
-  are GPS și locația lui e doar aproximativă. Pe telefon mesajul nu apare.
+- **Recomandarea de a folosi telefonul:** pe calculator, fereastra „Anunță pe cineva” afișează un mesaj
+  scurt: „Pentru o urmărire mai precisă, îți recomandăm să folosești un telefon mobil.” (un calculator
+  nu are GPS). Pe telefon mesajul nu apare.
 - **Starea locației e mereu vizibilă**, în fereastra de alertă și în bara de partajare:
   - „Se caută locația…”;
   - „Locație ±12 m”, cu mențiunea „aproximativă” peste 100 m;
