@@ -72,7 +72,19 @@ const I18N = {
     contact_alerted_sub: "We sent {n} a link to your live location. Keep this SafeOut page open so it keeps updating. If you close it, they still see your last location.",
     contact_err_number: "Check the number. Use the international format, e.g. +40 7xx xxx xxx.",
     contact_err_limit: "You've reached the alert limit for now. Send the link yourself:",
-    contact_fallback: "Automatic sending isn't available right now. Send the link yourself:",
+    contact_fallback: "Automatic sending didn't work. Send it by SMS instead:",
+    contact_send_sms: "Send by SMS",
+    contact_sms_hint: "Your SMS app opens with the message and live link ready: just press send. Keep SafeOut open so your location keeps updating.",
+    contact_pc_unavailable: "Automatic sending isn't set up, and a computer can't send SMS. Open SafeOut on your phone to alert someone.",
+    contact_failed_pc: "Automatic sending didn't work. Try again in a moment, or open SafeOut on your phone.",
+    contact_sms_title: "Send the SMS",
+    contact_sms_sub: "Your SMS app should open with the message ready. If it didn't, tap the button. Keep SafeOut open so your location keeps updating.",
+    contact_sms_open: "Open SMS",
+    loc_label: "Location",
+    loc_searching: "Looking for your location…",
+    loc_denied: "Location is blocked: allow it for this site in your browser settings.",
+    loc_unavailable: "Location unavailable: turn on your phone's location.",
+    loc_approx: "approximate",
     share_active: "Sharing your live location",
     share_stop: "Stop",
     share_stop_confirm: "Stop sharing your location? Your contacts will see that you stopped.",
@@ -142,7 +154,19 @@ const I18N = {
     contact_alerted_sub: "Am trimis către {n} un link cu locația ta live. Ține această pagină SafeOut deschisă ca să se actualizeze. Dacă o închizi, văd ultima ta locație.",
     contact_err_number: "Verifică numărul. Folosește formatul internațional, ex. +40 7xx xxx xxx.",
     contact_err_limit: "Ai atins limita de alerte deocamdată. Trimite tu linkul:",
-    contact_fallback: "Trimiterea automată nu e disponibilă acum. Trimite tu linkul:",
+    contact_fallback: "Trimiterea automată n-a mers. Trimite prin SMS:",
+    contact_send_sms: "Trimite prin SMS",
+    contact_sms_hint: "Se deschide aplicația de SMS cu mesajul și linkul live gata scrise: apasă doar trimite. Ține SafeOut deschis ca locația să se actualizeze.",
+    contact_pc_unavailable: "Trimiterea automată nu e configurată, iar de pe calculator nu se pot trimite SMS-uri. Deschide SafeOut pe telefon ca să anunți pe cineva.",
+    contact_failed_pc: "Trimiterea automată n-a mers. Încearcă din nou peste puțin timp sau deschide SafeOut pe telefon.",
+    contact_sms_title: "Trimite SMS-ul",
+    contact_sms_sub: "Aplicația de SMS ar trebui să se deschidă cu mesajul gata scris. Dacă nu s-a deschis, apasă butonul. Ține SafeOut deschis ca locația să se actualizeze.",
+    contact_sms_open: "Deschide SMS",
+    loc_label: "Locație",
+    loc_searching: "Se caută locația…",
+    loc_denied: "Locația e blocată: permite-o pentru acest site din setările browserului.",
+    loc_unavailable: "Locația nu e disponibilă: pornește locația telefonului.",
+    loc_approx: "aproximativă",
     share_active: "Îți partajezi locația live",
     share_stop: "Oprește",
     share_stop_confirm: "Oprești partajarea locației? Persoanele tale vor vedea că ai oprit-o.",
@@ -212,7 +236,19 @@ const I18N = {
     contact_alerted_sub: "Wir haben {n} einen Link zu deinem Live-Standort geschickt. Lass diese SafeOut-Seite offen, damit er aktuell bleibt. Wenn du sie schließt, sehen sie deinen letzten Standort.",
     contact_err_number: "Prüfe die Nummer. Nutze das internationale Format, z. B. +40 7xx xxx xxx.",
     contact_err_limit: "Das Alarm-Limit ist vorerst erreicht. Schick den Link selbst:",
-    contact_fallback: "Automatisches Senden ist gerade nicht möglich. Schick den Link selbst:",
+    contact_fallback: "Automatisches Senden hat nicht geklappt. Schick es per SMS:",
+    contact_send_sms: "Per SMS senden",
+    contact_sms_hint: "Deine SMS-App öffnet sich mit fertiger Nachricht und Live-Link: tippe nur auf Senden. Lass SafeOut offen, damit dein Standort aktuell bleibt.",
+    contact_pc_unavailable: "Automatisches Senden ist nicht eingerichtet, und ein Computer kann keine SMS senden. Öffne SafeOut auf deinem Handy, um jemanden zu alarmieren.",
+    contact_failed_pc: "Automatisches Senden hat nicht geklappt. Versuche es gleich noch einmal oder öffne SafeOut auf deinem Handy.",
+    contact_sms_title: "SMS senden",
+    contact_sms_sub: "Deine SMS-App sollte sich mit fertiger Nachricht öffnen. Falls nicht, tippe auf den Button. Lass SafeOut offen, damit dein Standort aktuell bleibt.",
+    contact_sms_open: "SMS öffnen",
+    loc_label: "Standort",
+    loc_searching: "Standort wird gesucht…",
+    loc_denied: "Standort blockiert: erlaube ihn für diese Seite in den Browser-Einstellungen.",
+    loc_unavailable: "Standort nicht verfügbar: schalte den Standort deines Handys ein.",
+    loc_approx: "ungefähr",
     share_active: "Du teilst deinen Live-Standort",
     share_stop: "Stoppen",
     share_stop_confirm: "Standortfreigabe beenden? Deine Kontakte sehen, dass du sie beendet hast.",
@@ -413,11 +449,17 @@ function showScreen(id) {
 function goHome() { closeSheet(); showScreen('screen-main'); }
 function showHelp() { showScreen('screen-help'); }
 
-function setSuccess(title, sub) {
+// action: optional { href, label } for a link button (e.g. "Open SMS").
+function setSuccess(title, sub, action = null) {
   const t = document.querySelector('#screen-success [data-i18n="success_title"]');
   const s = document.querySelector('#screen-success [data-i18n="success_sub"]');
+  const a = document.getElementById('successAction');
   if (t) t.textContent = title;
   if (s) s.textContent = sub;
+  if (a) {
+    a.hidden = !action;
+    if (action) { a.href = action.href; a.textContent = action.label; } else { a.removeAttribute('href'); }
+  }
 }
 
 // ---- 6. Minimal action screen ----
@@ -544,12 +586,16 @@ function startLiveTracking(incidentId, token, city, initialAccuracy, shareToken 
   liveIncidentId = incidentId; liveToken = token; liveCity = city;
   saveShare({ id: incidentId, update_token: token, city, share_token: shareToken });
   showShareBar(true);
+  setLocState(Number.isFinite(initialAccuracy) ? 'ok' : 'searching', Number.isFinite(initialAccuracy) ? initialAccuracy : null);
   const hasFix = Number.isFinite(initialAccuracy);
   liveLastSent = hasFix ? Date.now() : 0;
   liveLastAccuracy = hasFix ? initialAccuracy : Infinity;
   liveWatchId = navigator.geolocation.watchPosition(
-    pos => { liveLatestPos = pos; if (shouldSend(pos)) sendFix(pos); },
-    () => {},
+    pos => { liveLatestPos = pos; setLocState('ok', pos.coords.accuracy); if (shouldSend(pos)) sendFix(pos); },
+    err => {
+      if (err.code === err.PERMISSION_DENIED) setLocState('denied');
+      else if (!liveLatestPos) setLocState('unavailable');
+    },
     { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
   );
   // The phone only reports a new position when it moves; ask for one regularly so the
@@ -619,12 +665,87 @@ function stopLiveTracking() {
 }
 
 // ---- 7. Contact sheet ("Call somebody" / "Anunță pe cineva") ----
-// SafeOut's server texts a trusted contact a LIVE location link by SMS and WhatsApp, so the
-// victim never leaves this page. If the server can't send (not configured, provider down,
-// limit reached), the old buttons that open WhatsApp/SMS on the phone are offered instead.
-// The victim's position keeps updating on the server while the page stays open.
+// How the trusted contact is alerted depends on what is possible:
+//  - the server can send (GET /messaging/status): SafeOut texts the live link itself and the
+//    person stays on this page;
+//  - it can't, on a phone: the phone's SMS app opens with the message and link filled in;
+//  - it can't, on a computer: explain that, since a computer can't send SMS.
+// The position keeps updating on the server while this page is open.
 let contactIncident = null;   // one incident (and one tracking link) for every contact alerted
-let contactLocP = null;       // location lookup started when the sheet opens
+let sheetLocator = null;      // location lookup started when the sheet opens
+let messagingStatusP = null;  // cached GET /messaging/status
+let sheetMode = 'auto';       // 'auto' | 'sms' | 'unavailable'
+
+// Watches the position and keeps the best recent fix. Unlike getLocation(), it never throws a
+// fix away: whatever it has when the person taps "send" is used.
+function startLocator() {
+  const s = { best: null, state: 'searching', watchId: null, waiters: [] };
+  const wake = () => s.waiters.splice(0).forEach(f => f());
+  if (!navigator.geolocation) { s.state = 'unavailable'; return s; }
+  s.watchId = navigator.geolocation.watchPosition(
+    p => {
+      const b = s.best;
+      if (!b || p.coords.accuracy <= b.coords.accuracy || p.timestamp - b.timestamp > 30000) s.best = p;
+      s.state = 'ok';
+      setLocState('ok', s.best.coords.accuracy);
+      wake();
+    },
+    err => {
+      if (err.code === err.PERMISSION_DENIED) { s.state = 'denied'; setLocState('denied'); wake(); }
+      else if (!s.best) { s.state = 'unavailable'; setLocState('unavailable'); }
+    },
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 30000 }
+  );
+  return s;
+}
+function stopLocator(s) {
+  if (s && s.watchId !== null && navigator.geolocation) navigator.geolocation.clearWatch(s.watchId);
+}
+// Resolves as soon as there is a fix (or location is blocked), or after maxMs.
+function waitForFix(s, maxMs) {
+  if (s.best || s.state === 'denied' || s.state === 'unavailable' && !navigator.geolocation) return Promise.resolve();
+  return new Promise(r => { s.waiters.push(r); setTimeout(r, maxMs); });
+}
+
+// Location status, shown in the sheet and in the sharing bar, so a blocked or approximate
+// location is never silent.
+let locState = { state: 'searching', accuracy: null };
+function fmtAccuracy(m) {
+  const d = I18N[CUR_LANG];
+  const txt = m < 1000 ? '±' + Math.round(m) + ' m' : '±' + (m / 1000).toFixed(1) + ' km';
+  return m > 100 ? txt + ' (' + d.loc_approx + ')' : txt;
+}
+function locStateText() {
+  const d = I18N[CUR_LANG];
+  if (locState.state === 'ok' && locState.accuracy != null) return d.loc_label + ' ' + fmtAccuracy(locState.accuracy);
+  return d['loc_' + locState.state] || d.loc_searching;
+}
+function setLocState(state, accuracy = null) {
+  locState = { state, accuracy };
+  const text = locStateText();
+  const bad = state === 'denied' || state === 'unavailable';
+  ['contactLoc', 'shareLoc'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.textContent = text;
+    el.classList.toggle('err', bad);
+  });
+}
+
+function setSheetMode(mode) {
+  sheetMode = mode;
+  const d = I18N[CUR_LANG];
+  const alertBtn = document.getElementById('contactAlertBtn');
+  const smsBtn = document.getElementById('contactSmsBtn');
+  const note = document.getElementById('contactNote');
+  if (alertBtn) { alertBtn.hidden = mode !== 'auto'; alertBtn.disabled = false; }
+  if (smsBtn) { smsBtn.hidden = mode !== 'sms'; smsBtn.disabled = false; }
+  if (note) {
+    note.hidden = mode === 'unavailable';
+    note.textContent = mode === 'sms' ? d.contact_sms_hint : d.contact_note;
+  }
+  if (mode === 'unavailable') setContactStatus(d.contact_pc_unavailable, true);
+}
 
 function openSheet() {
   const sheet = document.getElementById('sheetOverlay');
@@ -640,10 +761,24 @@ function openSheet() {
   const name = document.getElementById('contactSender');
   if (name) name.placeholder = d.contact_name_ph;
   setContactStatus('');
-  showContactFallback(false);
+
   // Start looking for a fix now, while the person types the number, so the incident (and
   // the contact's map) has a location from the start.
-  if (!contactIncident && !contactLocP && !qrFixedLocation()) contactLocP = getLocation({ maxWaitMs: 20000 });
+  if (liveWatchId === null && !qrFixedLocation()) {
+    if (!sheetLocator) sheetLocator = startLocator();
+    setLocState(sheetLocator.state, sheetLocator.best ? sheetLocator.best.coords.accuracy : null);
+  } else {
+    setLocState(locState.state, locState.accuracy);
+  }
+
+  // Choose the action before the person taps.
+  const alertBtn = document.getElementById('contactAlertBtn');
+  const smsBtn = document.getElementById('contactSmsBtn');
+  if (alertBtn) alertBtn.disabled = true;
+  if (smsBtn) smsBtn.disabled = true;
+  if (!messagingStatusP) messagingStatusP = api.messagingStatus().catch(() => ({ available: false }));
+  messagingStatusP.then(st => setSheetMode(st && st.available ? 'auto' : IS_MOBILE ? 'sms' : 'unavailable'));
+
   sheet.classList.add('open');
 }
 function closeSheet() {
@@ -657,10 +792,6 @@ function setContactStatus(text, isError = false) {
   el.textContent = text;
   el.classList.toggle('err', isError);
 }
-function showContactFallback(show) {
-  const el = document.getElementById('contactFallback');
-  if (el) el.hidden = !show;
-}
 
 // Android only: fill the number field from the address book.
 async function pickContact() {
@@ -673,72 +804,100 @@ async function pickContact() {
   } catch (e) { /* cancelled */ }
 }
 
-// Creates the contact incident once (with a quick location; live tracking refines it) and
-// makes sure live tracking runs for it. Returns the incident, or null if it couldn't be created.
-async function ensureContactIncident() {
+// Creates the contact incident once, with the best location found so far (waiting at most
+// maxWaitMs if there is none yet), and makes sure live tracking runs for it.
+async function ensureContactIncident({ maxWaitMs = 5000 } = {}) {
   if (!contactIncident) {
-    // Use the lookup started when the sheet opened, but wait at most 5 s more for it.
-    const pending = contactLocP || getLocation({ maxWaitMs: 5000 });
-    const loc = qrFixedLocation() || await Promise.race([pending, sleep(5000).then(() => ({ ...NO_LOCATION }))]);
-    contactLocP = null;
+    let loc = qrFixedLocation();
+    let seed = null;
+    if (!loc) {
+      if (!sheetLocator) sheetLocator = startLocator();
+      await waitForFix(sheetLocator, maxWaitMs);
+      seed = sheetLocator.best;
+      loc = seed ? toLoc(seed) : { ...NO_LOCATION };
+    }
     const res = await recordIncident('contact', { live_tracking: true, __loc: loc });
-    if (res && res.id && res.update_token && res.share_token) contactIncident = { ...res, __loc: loc };
-    else return { failed: true, loc };
-  }
-  if (liveIncidentId !== contactIncident.id) {
+    if (!(res && res.id && res.update_token && res.share_token)) return { failed: true, loc };
+    contactIncident = res;
+    stopLocator(sheetLocator);
+    startLiveTracking(res.id, res.update_token, res.city, accuracyOf(res), res.share_token);
+    // Hand the fix over, so it is sent even if the person leaves before the next one arrives.
+    if (seed && !liveLatestPos) liveLatestPos = seed;
+    sheetLocator = null;
+  } else if (liveIncidentId !== contactIncident.id) {
     startLiveTracking(contactIncident.id, contactIncident.update_token, contactIncident.city,
       accuracyOf(contactIncident), contactIncident.share_token);
   }
   return contactIncident;
 }
 
-// Main path: the server sends the alert; the page stays here.
-async function alertContact() {
+function readContactNumber() {
   const d = I18N[CUR_LANG];
   const input = document.getElementById('contactNumber');
-  const nameInput = document.getElementById('contactSender');
-  const btn = document.getElementById('contactAlertBtn');
   const phone = input ? input.value.trim() : '';
   if (phone.replace(/\D/g, '').length < 6) {   // the server does the real validation
     setContactStatus(d.contact_err_number, true);
     if (input) input.focus();
-    return;
+    return null;
   }
+  return phone;
+}
+
+// Automatic path: the server sends the alert; the page stays here.
+async function alertContact() {
+  const d = I18N[CUR_LANG];
+  const nameInput = document.getElementById('contactSender');
+  const btn = document.getElementById('contactAlertBtn');
+  const phone = readContactNumber();
+  if (!phone) return;
 
   if (btn) btn.disabled = true;
-  showContactFallback(false);
   setContactStatus(d.contact_sending);
   try {
     const inc = await ensureContactIncident();
-    if (!inc || inc.failed) { setContactStatus(d.contact_fallback, true); showContactFallback(true); return; }
+    if (!inc || inc.failed) throw new Error('incident not created');
 
     const res = await api.notifyContact(inc.id, inc.update_token, {
       phone, lang: CUR_LANG, sender_name: nameInput ? nameInput.value.trim() : '',
     });
     api.recordContactPing().catch(() => {});
     setSuccess(d.contact_alerted_title, d.contact_alerted_sub.replace('{n}', res && res.recipient ? res.recipient : phone));
+    const input = document.getElementById('contactNumber');
     if (input) input.value = '';
     closeSheet();
     showScreen('screen-success');
   } catch (e) {
     if (e && e.status === 400) {
       setContactStatus(d.contact_err_number, true);
-    } else {
+    } else if (IS_MOBILE) {
+      setSheetMode('sms');
       setContactStatus(e && e.status === 429 ? d.contact_err_limit : d.contact_fallback, true);
-      showContactFallback(true);
+    } else {
+      setContactStatus(d.contact_failed_pc, true);
     }
   } finally {
     if (btn) btn.disabled = false;
   }
 }
 
-// Fallback: open WhatsApp or the SMS app with the live-location link filled in.
-async function sendToContact(channel) {
-  const d = I18N[CUR_LANG];
-  const input = document.getElementById('contactNumber');
-  const raw = input ? input.value.trim() : '';
+function smsUrl(number, body) {
+  const num = number.replace(/[^\d+]/g, '');
+  const sep = /(iPhone|iPad|Macintosh)/.test(navigator.userAgent) ? '&' : '?';
+  return 'sms:' + num + sep + 'body=' + encodeURIComponent(body);
+}
 
-  const inc = await ensureContactIncident();
+// Phone without automatic sending: open the SMS app with the message and live link filled in.
+// The SMS app is a separate app, so this page stays loaded underneath.
+async function sendViaSms() {
+  const d = I18N[CUR_LANG];
+  const phone = readContactNumber();
+  if (!phone) return;
+  const btn = document.getElementById('contactSmsBtn');
+  if (btn) btn.disabled = true;
+  setContactStatus(d.contact_sending);
+
+  // Short wait only: the phone may refuse to open the SMS app long after the tap.
+  const inc = await ensureContactIncident({ maxWaitMs: 2000 });
   let link = '';
   if (inc && !inc.failed) {
     link = window.location.origin + '/track?t=' + encodeURIComponent(inc.share_token);
@@ -746,34 +905,16 @@ async function sendToContact(channel) {
     link = 'https://maps.google.com/?q=' + inc.loc.lat + ',' + inc.loc.lng;   // static link
   }
   api.recordContactPing().catch(() => {});
+  const url = smsUrl(phone, d.contact_msg + (link ? ' ' + link : '') + ' (SafeOut)');
 
-  const body = d.contact_msg + (link ? ' ' + link : '') + ' (SafeOut)';
-
-  // Show the "keep this page open" screen first, so it's what the victim sees on return.
-  setSuccess(d.contact_sent_title, d.contact_sent_sub);
+  // The success screen also has an "Open SMS" button: a tap on it always works, even if the
+  // phone blocked the automatic opening below.
+  setSuccess(d.contact_sms_title, d.contact_sms_sub, { href: url, label: d.contact_sms_open });
   showScreen('screen-success');
   closeSheet();
-
-  // Never navigate THIS tab to another site: that unloads SafeOut and live tracking stops for good.
-  // App links (whatsapp:, sms:) hand over to the app and leave this page loaded underneath.
-  if (channel === 'whatsapp') {
-    let wa = raw.replace(/\D/g, '');
-    if (wa.startsWith('00')) wa = wa.slice(2);
-    else if (wa.startsWith('0')) wa = '40' + wa.slice(1);   // Romanian local -> international
-    const text = encodeURIComponent(body);
-    if (IS_MOBILE) {
-      window.location.href = 'whatsapp://send?phone=' + wa + '&text=' + text;
-    } else {
-      const webUrl = 'https://wa.me/' + wa + '?text=' + text;
-      const win = window.open(webUrl, '_blank');
-      if (win) win.opener = null;
-      else window.location.href = webUrl;   // popup blocked: sending the link matters more
-    }
-  } else {
-    const num = raw.replace(/[^\d+]/g, '');
-    const sep = /(iPhone|iPad|Macintosh)/.test(navigator.userAgent) ? '&' : '?';
-    window.location.href = 'sms:' + num + sep + 'body=' + encodeURIComponent(body);
-  }
+  setContactStatus('');
+  if (btn) btn.disabled = false;
+  window.location.href = url;
 }
 
 // ---- 7b. "Get me out" -> map + nearest safe places ----
@@ -908,7 +1049,7 @@ window.confirmAct = confirmAct;
 window.openSheet = openSheet;
 window.closeSheet = closeSheet;
 window.pickContact = pickContact;
-window.sendToContact = sendToContact;
+window.sendViaSms = sendViaSms;
 window.alertContact = alertContact;
 window.stopSharing = stopSharing;
 window.showEscort = showEscort;
