@@ -190,6 +190,7 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
 .contact-send.wa{width:100%;background:#25d366;color:#04231a;margin-top:10px}
 .contact-pc-note{font-size:12px;line-height:1.5;color:var(--text);background:var(--teal-dim);border:1px solid var(--teal-border);border-radius:10px;padding:10px 12px;margin-bottom:12px}
 .contact-pc-note[hidden]{display:none}
+.contact-howto{font-size:13px;line-height:1.5;color:var(--text2,var(--text));margin:-4px 0 12px}
 .contact-send:disabled{opacity:.6;cursor:wait}
 .contact-send:active{opacity:.85}
 .contact-send-row[hidden]{display:none}
@@ -396,16 +397,17 @@ body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellips
       <div class="sheet-handle"></div>
       <div class="sheet-title" data-i18n="sheet_title">Alert someone with your live location</div>
       <div class="sheet-body">
+        <div id="contactHowto" class="contact-howto" data-i18n="contact_howto">Send them a link to your live location by SMS or WhatsApp.</div>
         <div id="contactPcNote" class="contact-pc-note" hidden></div>
         <input id="contactNumber" class="contact-input" type="tel" inputmode="tel" autocomplete="tel" placeholder="+40 7xx xxx xxx">
         <div id="contactPickWrap"></div>
         <input id="contactSender" class="contact-input" type="text" autocomplete="given-name" maxlength="30" placeholder="Your name (optional)">
         <div id="contactLoc" class="contact-loc" role="status" aria-live="polite"></div>
-        <button id="contactAlertBtn" class="contact-send alert" onclick="alertContact()" data-i18n="contact_send">Send alert</button>
-        <button id="contactSmsBtn" class="contact-send alert" onclick="sendViaSms()" data-i18n="contact_send_sms" hidden>Send by SMS</button>
-        <button id="contactWaBtn" class="contact-send wa" onclick="sendViaWhatsApp()" data-i18n="contact_send_wa">Send on WhatsApp</button>
+        <button id="contactAlertBtn" class="contact-send alert" onclick="alertContact()" data-i18n="contact_send">Send alert automatically</button>
+        <button id="contactSmsBtn" class="contact-send alert" onclick="sendViaSms()" data-i18n="contact_send_sms" hidden>Send alert via SMS</button>
+        <button id="contactWaBtn" class="contact-send wa" onclick="sendViaWhatsApp()" data-i18n="contact_send_wa">Send alert via WhatsApp</button>
         <div id="contactStatus" class="contact-status" role="status" aria-live="polite"></div>
-        <div id="contactNote" class="contact-note">SafeOut texts them a live map link by SMS and WhatsApp. Keep this page open so your location keeps updating.</div>
+        <div id="contactNote" class="contact-note">SafeOut sends them the link for you. Keep this page open so your location keeps updating.</div>
       </div>
     </div>
   </div>
